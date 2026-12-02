@@ -244,10 +244,10 @@ class HeadphoneTrackingService : Service() {
     private fun processForegroundState(): String = try {
         val info = android.app.ActivityManager.RunningAppProcessInfo()
         android.app.ActivityManager.getMyMemoryState(info)
-        if (info.importance <= android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND) {
-            "FOREGROUND"
-        } else {
-            "BACKGROUND"
+        when {
+            info.importance <= android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND -> "FOREGROUND"
+            info.importance <= android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND_SERVICE -> "FOREGROUND_SERVICE"
+            else -> "BACKGROUND"
         }
     } catch (_: Exception) {
         "UNKNOWN"

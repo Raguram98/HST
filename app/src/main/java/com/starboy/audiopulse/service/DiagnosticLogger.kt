@@ -78,8 +78,11 @@ object DiagnosticLogger {
     private fun getProcessState(): String = try {
         val info = ActivityManager.RunningAppProcessInfo()
         ActivityManager.getMyMemoryState(info)
-        if (info.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND)
-            "FOREGROUND" else "BACKGROUND"
+        when {
+            info.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND -> "FOREGROUND"
+            info.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND_SERVICE -> "FOREGROUND_SERVICE"
+            else -> "BACKGROUND"
+        }
     } catch (e: Exception) {
         Log.w(TAG, "Unable to determine app process importance", e)
         "UNKNOWN"

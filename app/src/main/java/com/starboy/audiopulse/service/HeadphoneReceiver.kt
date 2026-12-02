@@ -16,7 +16,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Manifest receiver for Bluetooth profile connection changes.
- * Wired events are handled by the application-lifetime WiredConnectionReceiver.
+ * Wired events are handled by the service-owned WiredConnectionReceiver.
  */
 class HeadphoneReceiver(private val eventSource: String = "manifest_receiver") : BroadcastReceiver() {
     companion object {
