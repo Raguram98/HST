@@ -28,6 +28,23 @@ object DiagnosticLogger {
     private const val MAX_ENTRIES = 500
     private val lock = Any()
 
+    fun getEntryCount(context: Context): Int {
+        val entries = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(ENTRIES_KEY, "").orEmpty()
+        return entries.lineSequence().count { it.isNotBlank() }
+    }
+
+    fun createShareExportFile(context: Context): File {
+        val appContext = context.applicationContext
+        val entries = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(ENTRIES_KEY, "").orEmpty()
+        val timestamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+        val directory = File(appContext.cacheDir, "diagnostics").apply { mkdirs() }
+        return File(directory, "audiopulse-diagnostics-$timestamp.txt").apply {
+            writeText(entries, Charsets.UTF_8)
+        }
+    }
+
     fun log(context: Context, source: String, event: String, deviceName: String,
         deviceType: String, details: String = "", isReplay: Boolean? = null) {
         synchronized(lock) {

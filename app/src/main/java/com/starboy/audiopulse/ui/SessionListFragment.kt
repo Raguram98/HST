@@ -1,5 +1,6 @@
 package com.starboy.audiopulse.ui
 
+import android.content.Intent
 import android.content.res.ColorStateList
 import android.os.Bundle
 import android.text.Editable
@@ -57,6 +58,11 @@ class SessionListFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+
+        view.findViewById<TextView>(R.id.library_header).setOnLongClickListener {
+            startActivity(Intent(requireContext(), SettingsActivity::class.java))
+            true
+        }
 
         recyclerView = view.findViewById(R.id.sessions_recycler_view)
         emptyStateView = view.findViewById(R.id.empty_state_view)

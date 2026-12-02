@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Intent
 import android.content.IntentFilter
 import com.starboy.audiopulse.service.WiredConnectionReceiver
+import com.starboy.audiopulse.service.DiagnosticLogger
 import androidx.core.content.ContextCompat
 
 /**
@@ -15,6 +16,8 @@ class AudioPulseApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+
+        DiagnosticLogger.log(this, "application", "APP_LIFECYCLE", "N/A", "APP", "callback=application_onCreate")
 
         val filter = IntentFilter(Intent.ACTION_HEADSET_PLUG)
         val stickyIntent = registerReceiver(null, filter)

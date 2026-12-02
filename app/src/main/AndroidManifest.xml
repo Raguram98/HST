@@ -15,6 +15,20 @@
         android:theme="@style/Theme.HeadphoneTracker">
 
         <activity
+            android:name="com.starboy.audiopulse.ui.SettingsActivity"
+            android:exported="false" />
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
+        <activity
             android:name="com.starboy.audiopulse.ui.MainActivity"
             android:exported="true">
             <intent-filter>
