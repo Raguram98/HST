@@ -52,7 +52,7 @@ class HeadphoneReceiver(private val eventSource: String = "manifest_receiver") :
         DiagnosticLogger.log(
             context, eventSource, "BLUETOOTH_CONNECTION_EVENT", deviceName,
             "BLUETOOTH_$profile",
-            "profile=$profile; action=${intent.action}; state=$stateName; rawState=$state; deviceAddress=${deviceAddress ?: "unknown"}"
+            "profile=$profile; action=${intent.action}; state=$stateName; rawState=$state; deviceAddress=${deviceAddress ?: "unknown"}; foregroundState=${DiagnosticLogger.getForegroundState()}; pid=${android.os.Process.myPid()}"
         )
         Log.d(TAG, "Bluetooth $profile state=$stateName device=$deviceName address=$deviceAddress")
 
@@ -82,7 +82,7 @@ class HeadphoneReceiver(private val eventSource: String = "manifest_receiver") :
             } catch (e: Exception) {
                 DiagnosticLogger.log(
                     context, eventSource, "SESSION_EVENT_ERROR", "Unknown Bluetooth Device",
-                    "BLUETOOTH", "error=${e.javaClass.simpleName}:${e.message}"
+                    "BLUETOOTH", "error=${e.javaClass.simpleName}:${e.message}; foregroundState=${DiagnosticLogger.getForegroundState()}; pid=${android.os.Process.myPid()}"
                 )
                 Log.e(TAG, "Unable to process Bluetooth session event", e)
             } finally {
