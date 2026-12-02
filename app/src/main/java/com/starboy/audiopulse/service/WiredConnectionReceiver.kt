@@ -13,7 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 /**
- * Wired plug receiver registered by AudioPulseApplication, not an Activity.
+ * Wired plug receiver registered and owned by HeadphoneTrackingService.
  * The sticky state delivered during registration is recorded but never treated
  * as a physical disconnect/connect transition.
  */
@@ -47,10 +47,10 @@ class WiredConnectionReceiver : BroadcastReceiver() {
             }
 
             DiagnosticLogger.log(
-                context, "application_receiver", "WIRED_STATE_INITIALIZED",
+                context, "tracking_service_receiver", "WIRED_STATE_INITIALIZED",
                 lastKnownDevice?.name ?: "No wired device",
                 "WIRED",
-                "connected=$lastKnownConnected; stickyState=$stickyState; deviceAddress=${lastKnownDevice?.address ?: "unknown"}"
+                "connected=$lastKnownConnected; stickyState=$stickyState; deviceAddress=${lastKnownDevice?.address ?: "unknown"}; foregroundState=${DiagnosticLogger.getForegroundState()}; pid=${android.os.Process.myPid()}"
             )
         }
     }
@@ -61,9 +61,9 @@ class WiredConnectionReceiver : BroadcastReceiver() {
         val rawState = intent.getIntExtra("state", -1)
         if (rawState != 0 && rawState != 1) {
             DiagnosticLogger.log(
-                context, "application_receiver", "WIRED_CONNECTION_EVENT",
+                context, "tracking_service_receiver", "WIRED_CONNECTION_EVENT",
                 "Unknown Wired Device", "WIRED",
-                "rawState=$rawState; ignored=true"
+                "rawState=$rawState; ignored=true; foregroundState=${DiagnosticLogger.getForegroundState()}; pid=${android.os.Process.myPid()}"
             )
             return
         }
@@ -91,9 +91,9 @@ class WiredConnectionReceiver : BroadcastReceiver() {
         val selectedDevice = device ?: createFallbackDevice(intent)
         val stateName = if (connected) "PLUGGED" else "UNPLUGGED"
         DiagnosticLogger.log(
-            context, "application_receiver", "WIRED_CONNECTION_EVENT",
+            context, "tracking_service_receiver", "WIRED_CONNECTION_EVENT",
             selectedDevice.name, "WIRED",
-            "state=$stateName; rawState=$rawState; deviceAddress=${selectedDevice.address}; realChange=${!isReplay}",
+            "state=$stateName; rawState=$rawState; deviceAddress=${selectedDevice.address}; realChange=${!isReplay}; foregroundState=${DiagnosticLogger.getForegroundState()}; pid=${android.os.Process.myPid()}",
             isReplay = isReplay
         )
         Log.d(TAG, "Wired state=$stateName replay=$isReplay device=${selectedDevice.name} address=${selectedDevice.address}")
@@ -106,19 +106,19 @@ class WiredConnectionReceiver : BroadcastReceiver() {
                 if (connected) {
                     DeviceSessionManager.connected(
                         context, selectedDevice.address, selectedDevice.name,
-                        ConnectionType.WIRED, "application_receiver", "wired_plug_event"
+                        ConnectionType.WIRED, "tracking_service_receiver", "wired_plug_event"
                     )
                 } else {
                     DeviceSessionManager.disconnected(
                         context, selectedDevice.address, selectedDevice.name,
-                        ConnectionType.WIRED, "application_receiver", "wired_unplug_event"
+                        ConnectionType.WIRED, "tracking_service_receiver", "wired_unplug_event"
                     )
                 }
             } catch (e: Exception) {
                 DiagnosticLogger.log(
-                    context, "application_receiver", "SESSION_EVENT_ERROR",
+                    context, "tracking_service_receiver", "SESSION_EVENT_ERROR",
                     selectedDevice.name, "WIRED",
-                    "deviceAddress=${selectedDevice.address}; error=${e.javaClass.simpleName}:${e.message}"
+                    "deviceAddress=${selectedDevice.address}; error=${e.javaClass.simpleName}:${e.message}; foregroundState=${DiagnosticLogger.getForegroundState()}; pid=${android.os.Process.myPid()}"
                 )
                 Log.e(TAG, "Unable to process wired session event", e)
             } finally {
