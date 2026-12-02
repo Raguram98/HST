@@ -135,6 +135,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
+            android:clipChildren="false"
+            android:clipToPadding="false"
             android:paddingStart="16dp"
             android:paddingEnd="16dp"
             android:paddingBottom="16dp"
@@ -147,8 +149,10 @@
 
             <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
+                android:layout_height="16dp"
                 android:layout_marginTop="8dp"
+                android:clipChildren="false"
+                android:clipToPadding="false"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
@@ -162,16 +166,24 @@
                     android:textStyle="bold"
                     android:letterSpacing="0.08" />
 
-                <ImageButton
-                    android:id="@+id/actions_button"
+                <FrameLayout
                     android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:background="?android:attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Session actions"
-                    android:focusable="true"
-                    android:padding="10dp"
-                    android:src="@drawable/ic_more_vertical"
-                    app:tint="?attr/colorOnSurfaceVariant" />
+                    android:layout_height="16dp"
+                    android:clipChildren="false"
+                    android:clipToPadding="false">
+
+                    <ImageButton
+                        android:id="@+id/actions_button"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:layout_gravity="center"
+                        android:background="?android:attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="Session actions"
+                        android:focusable="true"
+                        android:padding="10dp"
+                        android:src="@drawable/ic_more_vertical"
+                        app:tint="?attr/colorOnSurfaceVariant" />
+                </FrameLayout>
             </LinearLayout>
 
             <LinearLayout
@@ -192,8 +204,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:textColor="?attr/colorOnSurface"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
+                    android:textSize="13sp" />
             </LinearLayout>
 
             <LinearLayout
@@ -245,8 +256,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:textColor="?attr/colorOnSurface"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
+                    android:textSize="13sp" />
             </LinearLayout>
 
 
