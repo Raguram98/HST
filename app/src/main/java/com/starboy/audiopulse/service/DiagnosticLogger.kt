@@ -73,6 +73,8 @@ object DiagnosticLogger {
         }
     }
 
+    fun getForegroundState(): String = getProcessState()
+
     private fun getProcessState(): String = try {
         val info = ActivityManager.RunningAppProcessInfo()
         ActivityManager.getMyMemoryState(info)
