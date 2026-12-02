@@ -4,6 +4,9 @@
     <uses-permission android:name="android.permission.BLUETOOTH" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.CHANGE_AUDIO_ROUTING" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name="com.starboy.audiopulse.AudioPulseApplication"
@@ -37,21 +40,19 @@
             </intent-filter>
         </activity>
 
-        <!-- Runs independently of MainActivity -->
+        <service
+            android:name="com.starboy.audiopulse.service.HeadphoneTrackingService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
+
+        <!-- Bluetooth profile events remain available through manifest receivers. -->
         <receiver
             android:name="com.starboy.audiopulse.service.HeadphoneReceiver"
             android:exported="true">
-
             <intent-filter>
-
-                <!-- Bluetooth A2DP -->
                 <action android:name="android.bluetooth.a2dp.profile.action.CONNECTION_STATE_CHANGED" />
-
-                <!-- Bluetooth Headset -->
                 <action android:name="android.bluetooth.headset.profile.action.CONNECTION_STATE_CHANGED" />
-
             </intent-filter>
-
         </receiver>
 
     </application>
