@@ -45,6 +45,24 @@ object DiagnosticLogger {
         }
     }
 
+    fun clear(context: Context) {
+        synchronized(lock) {
+            val appContext = context.applicationContext
+            val preferences = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            check(preferences.edit().putString(ENTRIES_KEY, "").commit()) {
+                "Unable to clear diagnostic history"
+            }
+            log(
+                context = appContext,
+                source = "settings",
+                event = "APP_LIFECYCLE",
+                deviceName = "N/A",
+                deviceType = "APP",
+                details = "diagnostics_cleared"
+            )
+        }
+    }
+
     fun log(context: Context, source: String, event: String, deviceName: String,
         deviceType: String, details: String = "", isReplay: Boolean? = null) {
         synchronized(lock) {

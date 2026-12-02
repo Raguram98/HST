@@ -26,6 +26,20 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Export diagnostics" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/clear_diagnostics_button"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Clear diagnostics" />
 
         <TextView
             android:id="@+id/diagnostics_entry_count"
