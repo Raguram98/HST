@@ -1,19 +1,17 @@
 package com.starboy.audiopulse.ui
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
-import com.starboy.audiopulse.R
-import com.google.android.material.bottomnavigation.BottomNavigationView
-import android.Manifest
-import android.content.pm.PackageManager
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import com.google.android.material.bottomnavigation.BottomNavigationView
+import com.starboy.audiopulse.R
 import com.starboy.audiopulse.service.DiagnosticLogger
-import com.starboy.audiopulse.service.DeviceSessionManager
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
+import com.starboy.audiopulse.service.HeadphoneTrackingService
 
 /**
  * Main activity with bottom navigation between List and Dashboard views.
@@ -22,6 +20,7 @@ import kotlinx.coroutines.launch
  */
 class MainActivity : AppCompatActivity() {
     private lateinit var bottomNav: BottomNavigationView
+    private var permissionRequestInProgress = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -104,9 +103,9 @@ class MainActivity : AppCompatActivity() {
             deviceType = "APP",
             details = "callback=onStart"
         )
-        CoroutineScope(Dispatchers.IO).launch {
-            DeviceSessionManager.reconcileFromAudioManager(applicationContext, "main_activity_onStart")
-        }
+        // Start only while the activity is visible. The service then remains
+        // independent of this activity's onStop()/onDestroy() callbacks.
+        startTrackingServiceIfPermitted()
     }
 
     override fun onStop() {
@@ -121,21 +120,57 @@ class MainActivity : AppCompatActivity() {
         super.onStop()
     }
 
-    private fun checkBluetoothPermissions() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT)
-                != PackageManager.PERMISSION_GRANTED) {
-
-                ActivityCompat.requestPermissions(
-                    this,
-                    arrayOf(Manifest.permission.BLUETOOTH_CONNECT),
-                    100 // Permission request code
-                )
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == TRACKING_PERMISSION_REQUEST) {
+            permissionRequestInProgress = false
+            if (getMissingTrackingPermissions().isEmpty()) {
+                startTrackingServiceIfPermitted()
             }
         }
     }
 
+    private fun checkBluetoothPermissions() {
+        val missingPermissions = getMissingTrackingPermissions()
+        if (missingPermissions.isNotEmpty() && !permissionRequestInProgress) {
+            permissionRequestInProgress = true
+            ActivityCompat.requestPermissions(
+                this,
+                missingPermissions,
+                TRACKING_PERMISSION_REQUEST
+            )
+        }
+    }
+
+    private fun startTrackingServiceIfPermitted() {
+        if (getMissingTrackingPermissions().isNotEmpty()) {
+            checkBluetoothPermissions()
+            return
+        }
+
+        val serviceIntent = Intent(this, HeadphoneTrackingService::class.java)
+        ContextCompat.startForegroundService(this, serviceIntent)
+    }
+
+    private fun getMissingTrackingPermissions(): Array<String> {
+        val requiredPermissions = mutableListOf<String>()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            requiredPermissions.add(Manifest.permission.BLUETOOTH_CONNECT)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            requiredPermissions.add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        return requiredPermissions.filter {
+            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+        }.toTypedArray()
+    }
+
     companion object {
+        private const val TRACKING_PERMISSION_REQUEST = 100
         private const val SELECTED_TAB_KEY = "selected_bottom_tab"
         private const val SESSION_LIST_TAG = "session_list_tab"
         private const val DASHBOARD_TAG = "dashboard_tab"
