@@ -27,7 +27,7 @@ interface SessionDao {
     @Query("SELECT * FROM headphone_sessions WHERE isActive = 1 ORDER BY connectedTime DESC")
     suspend fun getActiveSessions(): List<HeadphoneSession>
 
-    @Query("SELECT * FROM headphone_sessions WHERE isActive = 1 AND deviceAddress = :deviceAddress ORDER BY connectedTime DESC")
+    @Query("SELECT * FROM headphone_sessions WHERE isActive = 1 AND deviceAddress = :deviceAddress COLLATE NOCASE ORDER BY connectedTime DESC")
     suspend fun getActiveSessionsForDevice(deviceAddress: String): List<HeadphoneSession>
 
     @Query("SELECT * FROM headphone_sessions WHERE connectedTime BETWEEN :startTime AND :endTime ORDER BY connectedTime DESC")
