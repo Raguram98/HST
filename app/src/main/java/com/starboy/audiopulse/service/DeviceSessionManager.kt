@@ -285,11 +285,6 @@ object DeviceSessionManager {
                 return@withLock
             }
 
-            val handoff = if (reason == "audio_device_removed" && connectionType == ConnectionType.BLUETOOTH) {
-                WiredHandoffStore.consumeRecent(context, stableAddress, System.currentTimeMillis())
-            } else {
-                null
-            }
             val dao = AppDatabase.getDatabase(context).sessionDao()
             val matchingSessions = dao.getActiveSessionsForDevice(stableAddress)
             val isGenuineBluetoothDisconnect = connectionType == ConnectionType.BLUETOOTH &&
@@ -306,31 +301,17 @@ object DeviceSessionManager {
             } else {
                 null
             }
-            if (handoff == null &&
-                connectionType == ConnectionType.BLUETOOTH &&
+            if (connectionType == ConnectionType.BLUETOOTH &&
                 reason == "audio_device_removed" &&
                 matchingSessions.isNotEmpty() &&
                 hasConnectedWiredOutput(context)
             ) {
-                // The audio callback can race the wired broadcast. Leave the
-                // Bluetooth row open for wiredPlugged() to close with the handoff reason.
+                // A routing callback during wired playback is not proof of a
+                // Bluetooth disconnect. Wait for the Bluetooth profile event.
                 DiagnosticLogger.log(
                     context, source, "SESSION_CLOSE_SKIPPED", deviceName, connectionType.name,
                     "sessionId=${matchingSessions.first().id}; deviceAddress=$stableAddress; " +
-                        "reason=wired_handoff_pending; trigger=$reason"
-                )
-                return@withLock
-            }
-            if (WiredHandoffPolicy.shouldSkipAudioRemoval(
-                    connectionType,
-                    reason,
-                    handoffAlreadyClosed = handoff != null && matchingSessions.isEmpty()
-                )
-            ) {
-                DiagnosticLogger.log(
-                    context, source, "SESSION_CLOSE_SKIPPED", deviceName, connectionType.name,
-                    "sessionId=${handoff?.closedSessionId ?: "unknown"}; deviceAddress=$stableAddress; " +
-                        "reason=already_closed_by_handoff; handoffTo=${handoff?.wiredSessionId ?: "unknown"}; trigger=$reason"
+                        "reason=wired_playback_active; trigger=$reason"
                 )
                 return@withLock
             }

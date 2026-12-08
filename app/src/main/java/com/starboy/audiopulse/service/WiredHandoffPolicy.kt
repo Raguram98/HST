@@ -83,12 +83,5 @@ object WiredHandoffPolicy {
         }.map { it.id }
     }
 
-    fun shouldSkipAudioRemoval(
-        connectionType: ConnectionType,
-        reason: String,
-        handoffAlreadyClosed: Boolean
-    ): Boolean = connectionType == ConnectionType.BLUETOOTH &&
-        reason == "audio_device_removed" && handoffAlreadyClosed
-
     private fun normalize(address: String): String = address.trim().uppercase(Locale.US)
 }
