@@ -333,8 +333,11 @@ object DeviceSessionManager {
                 }
                 val wired = device.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
                     device.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES
-                val stableAddress = address.takeIf { it.isNotBlank() }
-                    ?: if (wired) WiredDeviceIdentity.WIRED_DEVICE_ADDRESS else ""
+                val stableAddress = if (wired) {
+                    WiredDeviceIdentity.WIRED_DEVICE_ADDRESS
+                } else {
+                    address.takeIf { it.isNotBlank() }.orEmpty()
+                }
                 if (stableAddress.isNotBlank()) connectedAddresses.add(normalizeAddress(stableAddress))
             }
 
@@ -449,8 +452,11 @@ object DeviceSessionManager {
                                 )
                             )
                             SessionLastSeenStore.update(context, newSessionId, now)
+                            val replacementDisplayName = if (session.connectionType == ConnectionType.WIRED) {
+                                WiredDeviceName.resolve(session.deviceName, Build.MODEL.orEmpty(), Build.MANUFACTURER.orEmpty())
+                            } else session.deviceName
                             DiagnosticLogger.log(
-                                context, source, "SESSION_CREATE", session.deviceName,
+                                context, source, "SESSION_CREATE", replacementDisplayName,
                                 session.connectionType.name,
                                 "sessionId=$newSessionId; deviceAddress=${storedAddress(session.connectionType, session.deviceAddress)}; " +
                                     "reason=reconnected_after_gap" +
