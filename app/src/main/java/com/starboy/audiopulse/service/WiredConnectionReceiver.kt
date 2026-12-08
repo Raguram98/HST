@@ -23,7 +23,8 @@ class WiredConnectionReceiver : BroadcastReceiver() {
     }
 
     private data class WiredDevice(
-        val name: String,
+        val rawProductName: String,
+        val displayName: String,
         val address: String,
         val type: Int
     )
@@ -48,9 +49,9 @@ class WiredConnectionReceiver : BroadcastReceiver() {
 
             DiagnosticLogger.log(
                 context, "tracking_service_receiver", "WIRED_STATE_INITIALIZED",
-                lastKnownDevice?.name ?: "No wired device",
+                lastKnownDevice?.displayName ?: "No wired device",
                 "WIRED",
-                "connected=$lastKnownConnected; stickyState=$stickyState; deviceAddress=${lastKnownDevice?.address ?: "unknown"}; foregroundState=${DiagnosticLogger.getForegroundState()}; pid=${android.os.Process.myPid()}"
+                "connected=$lastKnownConnected; stickyState=$stickyState; deviceAddress=${lastKnownDevice?.address ?: "unknown"}; rawProductName=${lastKnownDevice?.rawProductName.orEmpty()}; displayName=${lastKnownDevice?.displayName ?: "No wired device"}; foregroundState=${DiagnosticLogger.getForegroundState()}; pid=${android.os.Process.myPid()}"
             )
         }
     }
@@ -93,11 +94,11 @@ class WiredConnectionReceiver : BroadcastReceiver() {
         val stateName = if (connected) "PLUGGED" else "UNPLUGGED"
         DiagnosticLogger.log(
             context, "tracking_service_receiver", "WIRED_CONNECTION_EVENT",
-            selectedDevice.name, "WIRED",
-            "state=$stateName; rawState=$rawState; deviceAddress=${selectedDevice.address}; realChange=${!isReplay}; foregroundState=${DiagnosticLogger.getForegroundState()}; pid=${android.os.Process.myPid()}",
+            selectedDevice.displayName, "WIRED",
+            "state=$stateName; rawState=$rawState; deviceAddress=${selectedDevice.address}; rawProductName=${selectedDevice.rawProductName}; displayName=${selectedDevice.displayName}; realChange=${!isReplay}; foregroundState=${DiagnosticLogger.getForegroundState()}; pid=${android.os.Process.myPid()}",
             isReplay = isReplay
         )
-        Log.d(TAG, "Wired state=$stateName replay=$isReplay device=${selectedDevice.name} address=${selectedDevice.address}")
+        Log.d(TAG, "Wired state=$stateName replay=$isReplay device=${selectedDevice.displayName} rawProductName=${selectedDevice.rawProductName} address=${selectedDevice.address}")
 
         if (isReplay) return
 
@@ -108,21 +109,22 @@ class WiredConnectionReceiver : BroadcastReceiver() {
                     DeviceSessionManager.wiredPlugged(
                         context,
                         selectedDevice.address,
-                        selectedDevice.name,
+                        selectedDevice.displayName,
+                        selectedDevice.rawProductName,
                         "tracking_service_receiver",
                         eventTimestamp
                     )
                 } else {
                     DeviceSessionManager.disconnected(
-                        context, selectedDevice.address, selectedDevice.name,
+                        context, selectedDevice.address, selectedDevice.displayName,
                         ConnectionType.WIRED, "tracking_service_receiver", "wired_unplug_event"
                     )
                 }
             } catch (e: Exception) {
                 DiagnosticLogger.log(
                     context, "tracking_service_receiver", "SESSION_EVENT_ERROR",
-                    selectedDevice.name, "WIRED",
-                    "deviceAddress=${selectedDevice.address}; error=${e.javaClass.simpleName}:${e.message}; foregroundState=${DiagnosticLogger.getForegroundState()}; pid=${android.os.Process.myPid()}"
+                    selectedDevice.displayName, "WIRED",
+                    "deviceAddress=${selectedDevice.address}; rawProductName=${selectedDevice.rawProductName}; displayName=${selectedDevice.displayName}; error=${e.javaClass.simpleName}:${e.message}; foregroundState=${DiagnosticLogger.getForegroundState()}; pid=${android.os.Process.myPid()}"
                 )
                 Log.e(TAG, "Unable to process wired session event", e)
             } finally {
@@ -132,9 +134,10 @@ class WiredConnectionReceiver : BroadcastReceiver() {
     }
 
     private fun createFallbackDevice(intent: Intent): WiredDevice {
-        val name = intent.getStringExtra("name")?.takeIf { it.isNotBlank() } ?: "Wired Headphones"
+        val rawProductName = intent.getStringExtra("name").orEmpty()
+        val displayName = WiredDeviceName.resolve(rawProductName, Build.MODEL.orEmpty(), Build.MANUFACTURER.orEmpty())
         val type = AudioDeviceInfo.TYPE_WIRED_HEADPHONES
-        return WiredDevice(name, "wired:headset", type)
+        return WiredDevice(rawProductName, displayName, WiredDeviceIdentity.WIRED_DEVICE_ADDRESS, type)
     }
 
     private fun getConnectedWiredDevices(context: Context): List<WiredDevice> {
@@ -145,15 +148,18 @@ class WiredConnectionReceiver : BroadcastReceiver() {
                     it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES
             }
             .map { info ->
-                val name = info.productName?.toString()?.takeIf { it.isNotBlank() } ?: "Wired Headphones"
-                val platformAddress = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    info.address
-                } else {
-                    ""
-                }
-                val address = platformAddress.takeIf { it.isNotBlank() }
-                    ?: "wired:headset"
-                WiredDevice(name, address, info.type)
+                val rawProductName = info.productName?.toString().orEmpty()
+                val displayName = WiredDeviceName.resolve(
+                    rawProductName,
+                    Build.MODEL.orEmpty(),
+                    Build.MANUFACTURER.orEmpty()
+                )
+                WiredDevice(
+                    rawProductName,
+                    displayName,
+                    WiredDeviceIdentity.WIRED_DEVICE_ADDRESS,
+                    info.type
+                )
             }
     }
 }
