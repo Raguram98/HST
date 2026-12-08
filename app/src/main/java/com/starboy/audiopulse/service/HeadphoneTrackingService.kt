@@ -73,10 +73,15 @@ class HeadphoneTrackingService : Service() {
             listenersRegistered = true
         }
 
+        val recoverySource = if (intent == null) {
+            "tracking_service_system_restart"
+        } else {
+            "tracking_service_start"
+        }
         CoroutineScope(Dispatchers.IO).launch {
             DeviceSessionManager.reconcileFromAudioManager(
                 applicationContext,
-                "tracking_service_start"
+                recoverySource
             )
         }
         return START_STICKY

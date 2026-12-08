@@ -248,27 +248,87 @@ object DeviceSessionManager {
             val activeSessions = dao.getActiveSessions()
             val now = System.currentTimeMillis()
 
+            if (activeSessions.isEmpty()) {
+                DiagnosticLogger.log(
+                    context, source, "SESSION_RECOVERY_DECISION", "N/A", "AUDIO",
+                    "sessionId=none; lastSeenAt=missing; deviceState=NO_OPEN_SESSION; reason=no_open_session"
+                )
+                return@withLock
+            }
+
             activeSessions.forEach { session ->
-                // Legacy sessions have no address. Never close them based on an
-                // identity comparison that cannot be made safely.
                 if (session.deviceAddress.isBlank()) {
+                    val lastSeenAt = SessionLastSeenStore.get(context, session.id)
                     DiagnosticLogger.log(
-                        context, source, "SESSION_RECONCILE_SKIPPED", session.deviceName,
+                        context, source, "SESSION_RECOVERY_DECISION", session.deviceName,
                         session.connectionType.name,
-                        "sessionId=${session.id}; reason=legacy_session_without_device_address"
+                        "sessionId=${session.id}; lastSeenAt=${lastSeenAt ?: "missing"}; " +
+                            "deviceState=UNKNOWN; reason=legacy_session_without_device_address"
                     )
-                } else if (normalizeAddress(session.deviceAddress) !in stableAddresses) {
-                    dao.updateSession(session.copy(disconnectedTime = now, isActive = false))
-                    DiagnosticLogger.log(
-                        context, source, "SESSION_CLOSE", session.deviceName, session.connectionType.name,
-                        "sessionId=${session.id}; deviceAddress=${session.deviceAddress}; reason=device_absent_during_reconciliation"
-                    )
-                } else {
-                    DiagnosticLogger.log(
-                        context, source, "SESSION_RECONCILE_MATCH", session.deviceName,
-                        session.connectionType.name,
-                        "sessionId=${session.id}; deviceAddress=${session.deviceAddress}; reason=device_still_connected"
-                    )
+                    return@forEach
+                }
+
+                val connectedNow = normalizeAddress(session.deviceAddress) in stableAddresses
+                val lastSeenAt = SessionLastSeenStore.get(context, session.id)
+                val decision = SessionRecoveryPolicy.decide(
+                    hasOpenSession = true,
+                    deviceConnected = connectedNow,
+                    lastSeenAt = lastSeenAt,
+                    sessionStart = session.connectedTime,
+                    now = now
+                )
+                val deviceState = if (connectedNow) "CONNECTED" else "ABSENT"
+
+                DiagnosticLogger.log(
+                    context, source, "SESSION_RECOVERY_DECISION", session.deviceName,
+                    session.connectionType.name,
+                    "sessionId=${session.id}; lastSeenAt=${lastSeenAt ?: "missing"}; " +
+                        "deviceState=$deviceState; reason=${decision.reason}" +
+                        (decision.closeAt?.let { "; closeTime=$it" } ?: "")
+                )
+
+                when (decision.action) {
+                    SessionRecoveryAction.NO_OPEN_SESSION,
+                    SessionRecoveryAction.KEEP_OPEN -> {
+                        if (connectedNow) {
+                            SessionLastSeenStore.update(context, session.id, now)
+                        }
+                    }
+                    SessionRecoveryAction.CLOSE_ABSENT,
+                    SessionRecoveryAction.CLOSE_GAP,
+                    SessionRecoveryAction.CLOSE_LEGACY -> {
+                        val closeTime = decision.closeAt ?: session.connectedTime
+                        dao.updateSession(
+                            session.copy(disconnectedTime = closeTime, isActive = false)
+                        )
+                        SessionLastSeenStore.clear(context, session.id)
+                        DiagnosticLogger.log(
+                            context, source, "SESSION_CLOSE", session.deviceName,
+                            session.connectionType.name,
+                            "sessionId=${session.id}; deviceAddress=${session.deviceAddress}; " +
+                                "reason=${decision.reason}; closeTime=$closeTime"
+                        )
+
+                        if (decision.createReplacement) {
+                            val newSessionId = dao.insertSession(
+                                HeadphoneSession(
+                                    deviceName = session.deviceName,
+                                    connectionType = session.connectionType,
+                                    deviceAddress = normalizeAddress(session.deviceAddress),
+                                    connectedTime = now,
+                                    disconnectedTime = null,
+                                    isActive = true
+                                )
+                            )
+                            SessionLastSeenStore.update(context, newSessionId, now)
+                            DiagnosticLogger.log(
+                                context, source, "SESSION_CREATE", session.deviceName,
+                                session.connectionType.name,
+                                "sessionId=$newSessionId; deviceAddress=${session.deviceAddress}; " +
+                                    "reason=reconnected_after_gap"
+                            )
+                        }
+                    }
                 }
             }
         }
