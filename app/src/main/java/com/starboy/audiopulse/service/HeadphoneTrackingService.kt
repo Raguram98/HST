@@ -202,10 +202,17 @@ class HeadphoneTrackingService : Service() {
                 } else {
                     ""
                 }
-                val stableAddress = address.takeIf { it.isNotBlank() }
-                    ?: if (wired) "wired:headset" else ""
-                val deviceName = device.productName?.toString()?.takeIf { it.isNotBlank() }
-                    ?: if (wired) "Wired Headphones" else "Bluetooth Audio Device"
+                val rawProductName = device.productName?.toString().orEmpty()
+                val stableAddress = if (wired) {
+                    WiredDeviceIdentity.WIRED_DEVICE_ADDRESS
+                } else {
+                    address.takeIf { it.isNotBlank() }.orEmpty()
+                }
+                val deviceName = if (wired) {
+                    WiredDeviceName.resolve(rawProductName, Build.MODEL.orEmpty(), Build.MANUFACTURER.orEmpty())
+                } else {
+                    rawProductName.takeIf { it.isNotBlank() } ?: "Bluetooth Audio Device"
+                }
                 val connectionType = if (wired) ConnectionType.WIRED else ConnectionType.BLUETOOTH
                 val eventName = if (connected) "added" else "removed"
 
@@ -216,6 +223,7 @@ class HeadphoneTrackingService : Service() {
                     deviceName,
                     connectionType.name,
                     "event=$eventName; deviceAddress=${stableAddress.ifBlank { "unknown" }}; " +
+                        (if (wired) "rawProductName=$rawProductName; displayName=$deviceName; " else "") +
                         "foregroundState=${processForegroundState()}; pid=${Process.myPid()}"
                 )
 
@@ -235,7 +243,8 @@ class HeadphoneTrackingService : Service() {
                         deviceName,
                         connectionType,
                         "tracking_service_audio_callback",
-                        "audio_device_added"
+                        "audio_device_added",
+                        if (wired) rawProductName else null
                     )
                 } else {
                     DeviceSessionManager.disconnected(
