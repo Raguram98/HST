@@ -69,22 +69,26 @@ class HeadphoneTrackingService : Service() {
         logLifecycle("started; foregroundState=FOREGROUND")
         heartbeatHandler.removeCallbacks(heartbeatRunnable)
         heartbeatHandler.postDelayed(heartbeatRunnable, LAST_SEEN_INTERVAL_MS)
-        if (!listenersRegistered) {
-            registerWiredReceiver()
-            registerAudioDeviceCallback()
-            listenersRegistered = true
-        }
-
         val recoverySource = if (intent == null) {
             "tracking_service_system_restart"
         } else {
             "tracking_service_start"
         }
-        CoroutineScope(Dispatchers.IO).launch {
+        serviceScope.launch {
+            // Reconcile persisted sessions before registering callbacks. This
+            // prevents an initial device-added callback from refreshing a stale
+            // lastSeenAt value before restart recovery can detect the gap.
             DeviceSessionManager.reconcileFromAudioManager(
                 applicationContext,
                 recoverySource
             )
+            kotlinx.coroutines.withContext(Dispatchers.Main) {
+                if (!listenersRegistered) {
+                    registerWiredReceiver()
+                    registerAudioDeviceCallback()
+                    listenersRegistered = true
+                }
+            }
         }
         return START_STICKY
     }
