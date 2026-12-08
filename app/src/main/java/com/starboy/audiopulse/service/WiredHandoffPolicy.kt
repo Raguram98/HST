@@ -12,6 +12,11 @@ data class WiredPlugDecision(
     val skipReason: String? = null
 )
 
+data class BluetoothDisconnectDecision(
+    val bluetoothSessionIdsToClose: List<Long>,
+    val shouldCreateWiredSession: Boolean
+)
+
 object WiredHandoffPolicy {
     fun onWiredPlug(
         openSessions: List<OpenSessionSnapshot>,
@@ -44,6 +49,29 @@ object WiredHandoffPolicy {
 
     fun shouldSkipWiredAudioAdded(openSessions: List<OpenSessionSnapshot>): Boolean =
         openSessions.any { it.connectionType == ConnectionType.BLUETOOTH }
+
+    fun onBluetoothDisconnect(
+        openSessions: List<OpenSessionSnapshot>,
+        bluetoothAddress: String,
+        wiredAddress: String,
+        wiredOutputConnected: Boolean
+    ): BluetoothDisconnectDecision {
+        val stableBluetoothAddress = normalize(bluetoothAddress)
+        val stableWiredAddress = normalize(wiredAddress)
+        val bluetoothSessionIds = openSessions.filter {
+            it.connectionType == ConnectionType.BLUETOOTH &&
+                normalize(it.deviceAddress) == stableBluetoothAddress
+        }.map { it.id }
+        val wiredSessionAlreadyOpen = openSessions.any {
+            it.connectionType == ConnectionType.WIRED &&
+                normalize(it.deviceAddress) == stableWiredAddress
+        }
+        return BluetoothDisconnectDecision(
+            bluetoothSessionIdsToClose = bluetoothSessionIds,
+            shouldCreateWiredSession = bluetoothSessionIds.isNotEmpty() &&
+                wiredOutputConnected && !wiredSessionAlreadyOpen
+        )
+    }
 
     fun wiredSessionIdsToCloseOnUnplug(
         openSessions: List<OpenSessionSnapshot>,

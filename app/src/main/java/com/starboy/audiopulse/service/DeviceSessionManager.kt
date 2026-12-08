@@ -20,15 +20,18 @@ object DeviceSessionManager {
     private const val TAG = "DeviceSessionManager"
     private val eventMutex = Mutex()
 
-    private fun hasConnectedWiredOutput(context: Context): Boolean = try {
+    private fun getConnectedWiredOutput(context: Context): AudioDeviceInfo? = try {
         val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any {
+        audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull {
             it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
                 it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES
         }
     } catch (_: Exception) {
-        false
+        null
     }
+
+    private fun hasConnectedWiredOutput(context: Context): Boolean =
+        getConnectedWiredOutput(context) != null
 
     private fun normalizeAddress(address: String): String = address.trim().uppercase(Locale.US)
 
@@ -289,6 +292,20 @@ object DeviceSessionManager {
             }
             val dao = AppDatabase.getDatabase(context).sessionDao()
             val matchingSessions = dao.getActiveSessionsForDevice(stableAddress)
+            val isGenuineBluetoothDisconnect = connectionType == ConnectionType.BLUETOOTH &&
+                (reason == "bluetooth_a2dp_disconnected" || reason == "bluetooth_headset_disconnected")
+            val bluetoothDisconnectDecision = if (isGenuineBluetoothDisconnect) {
+                WiredHandoffPolicy.onBluetoothDisconnect(
+                    dao.getActiveSessions().map {
+                        OpenSessionSnapshot(it.id, it.connectionType, it.deviceAddress)
+                    },
+                    stableAddress,
+                    WiredDeviceIdentity.WIRED_DEVICE_ADDRESS,
+                    wiredOutputConnected = getConnectedWiredOutput(context) != null
+                )
+            } else {
+                null
+            }
             if (handoff == null &&
                 connectionType == ConnectionType.BLUETOOTH &&
                 reason == "audio_device_removed" &&
@@ -326,13 +343,48 @@ object DeviceSessionManager {
             }
 
             val now = System.currentTimeMillis()
-            matchingSessions.forEach { session ->
+            val sessionsToClose = if (bluetoothDisconnectDecision != null) {
+                matchingSessions.filter { it.id in bluetoothDisconnectDecision.bluetoothSessionIdsToClose }
+            } else {
+                matchingSessions
+            }
+            sessionsToClose.forEach { session ->
                 dao.updateSession(session.copy(disconnectedTime = now, isActive = false))
                 SessionLastSeenStore.clear(context, session.id)
                 DiagnosticLogger.log(
                     context, source, "SESSION_CLOSE", session.deviceName, session.connectionType.name,
                     "sessionId=${session.id}; deviceAddress=$stableAddress; reason=$reason"
                 )
+            }
+
+            if (bluetoothDisconnectDecision?.shouldCreateWiredSession == true) {
+                // Re-query the live output list after closing Bluetooth. Do not
+                // infer physical wired connectivity from a persisted session row.
+                val wiredOutput = getConnectedWiredOutput(context)
+                if (wiredOutput != null) {
+                    val wiredAddress = WiredDeviceIdentity.WIRED_DEVICE_ADDRESS
+                    val rawProductName = wiredOutput.productName?.toString().orEmpty()
+                    val displayName = WiredDeviceName.resolve(
+                        rawProductName, Build.MODEL.orEmpty(), Build.MANUFACTURER.orEmpty()
+                    )
+                    val wiredSessionId = dao.insertSession(
+                        HeadphoneSession(
+                            deviceName = displayName,
+                            connectionType = ConnectionType.WIRED,
+                            deviceAddress = wiredAddress,
+                            connectedTime = now,
+                            disconnectedTime = null,
+                            isActive = true
+                        )
+                    )
+                    SessionLastSeenStore.update(context, wiredSessionId, now)
+                    DiagnosticLogger.log(
+                        context, source, "SESSION_CREATE", displayName, ConnectionType.WIRED.name,
+                        "sessionId=$wiredSessionId; deviceAddress=$wiredAddress; " +
+                            "reason=wired_active_after_bluetooth_disconnect; rawProductName=$rawProductName; " +
+                            "displayName=$displayName"
+                    )
+                }
             }
             Log.d(TAG, "Closed matching session(s) for $deviceAddress")
         }
