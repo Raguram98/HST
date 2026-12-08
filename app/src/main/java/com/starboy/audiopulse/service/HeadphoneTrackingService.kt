@@ -34,12 +34,26 @@ class HeadphoneTrackingService : Service() {
         private const val TAG = "HeadphoneTrackingService"
         private const val CHANNEL_ID = "headphone_tracking"
         private const val NOTIFICATION_ID = 4101
+        private const val LAST_SEEN_INTERVAL_MS = 15_000L
     }
 
     private var wiredReceiver: WiredConnectionReceiver? = null
     private var audioDeviceCallback: AudioDeviceCallback? = null
     private var listenersRegistered = false
     private lateinit var audioManager: AudioManager
+    private val heartbeatHandler = Handler(Looper.getMainLooper())
+    private val serviceScope = CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
+    private val heartbeatRunnable = object : Runnable {
+        override fun run() {
+            serviceScope.launch {
+                DeviceSessionManager.refreshLastSeenForConnectedDevices(
+                    applicationContext,
+                    "tracking_service_last_seen_heartbeat"
+                )
+            }
+            heartbeatHandler.postDelayed(this, LAST_SEEN_INTERVAL_MS)
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -69,6 +83,8 @@ class HeadphoneTrackingService : Service() {
     }
 
     override fun onDestroy() {
+        heartbeatHandler.removeCallbacks(heartbeatRunnable)
+        serviceScope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
         try {
             wiredReceiver?.let { unregisterReceiver(it) }
         } catch (e: IllegalArgumentException) {

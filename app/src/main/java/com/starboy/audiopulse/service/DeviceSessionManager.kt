@@ -107,6 +107,10 @@ object DeviceSessionManager {
             val dao = AppDatabase.getDatabase(context).sessionDao()
             val existing = dao.getActiveSessionsForDevice(stableAddress)
             if (existing.isNotEmpty()) {
+                val confirmedAt = System.currentTimeMillis()
+                existing.forEach { session ->
+                    SessionLastSeenStore.update(context, session.id, confirmedAt)
+                }
                 DiagnosticLogger.log(
                     context, source, "SESSION_CREATE_SKIPPED", deviceName, connectionType.name,
                     "reason=duplicate_open_session; deviceAddress=$stableAddress; trigger=$reason"
@@ -125,6 +129,7 @@ object DeviceSessionManager {
                     isActive = true
                 )
             )
+            SessionLastSeenStore.update(context, sessionId, System.currentTimeMillis())
             DiagnosticLogger.log(
                 context, source, "SESSION_CREATE", deviceName, connectionType.name,
                 "sessionId=$sessionId; deviceAddress=$stableAddress; reason=$reason"
@@ -164,12 +169,71 @@ object DeviceSessionManager {
             val now = System.currentTimeMillis()
             matchingSessions.forEach { session ->
                 dao.updateSession(session.copy(disconnectedTime = now, isActive = false))
+                SessionLastSeenStore.clear(context, session.id)
                 DiagnosticLogger.log(
                     context, source, "SESSION_CLOSE", session.deviceName, session.connectionType.name,
                     "sessionId=${session.id}; deviceAddress=$stableAddress; reason=$reason"
                 )
             }
             Log.d(TAG, "Closed matching session(s) for $deviceAddress")
+        }
+    }
+
+    /**
+     * Refreshes timestamps only for open sessions whose device is currently
+     * visible as a connected audio output. This avoids extending a session
+     * after a disconnect that happened while the service was unable to observe it.
+     */
+    suspend fun refreshLastSeenForConnectedDevices(context: Context, source: String) {
+        try {
+            val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            val outputs = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+            val connectedAddresses = mutableSetOf<String>()
+
+            outputs.forEach { device ->
+                val isTracked = device.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
+                    device.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
+                    device.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+                    device.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
+                    (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                        (device.type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+                            device.type == AudioDeviceInfo.TYPE_BLE_SPEAKER))
+                if (!isTracked) return@forEach
+
+                val address = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    device.address
+                } else {
+                    ""
+                }
+                val wired = device.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
+                    device.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES
+                val stableAddress = address.takeIf { it.isNotBlank() }
+                    ?: if (wired) "wired:headset" else ""
+                if (stableAddress.isNotBlank()) connectedAddresses.add(normalizeAddress(stableAddress))
+            }
+
+            eventMutex.withLock {
+                val dao = AppDatabase.getDatabase(context).sessionDao()
+                val now = System.currentTimeMillis()
+                dao.getActiveSessions().forEach { session ->
+                    if (session.deviceAddress.isNotBlank() &&
+                        normalizeAddress(session.deviceAddress) in connectedAddresses
+                    ) {
+                        SessionLastSeenStore.update(context, session.id, now)
+                    }
+                }
+            }
+        } catch (e: SecurityException) {
+            DiagnosticLogger.log(
+                context, source, "SESSION_LAST_SEEN_SKIPPED", "N/A", "AUDIO",
+                "reason=audio_device_query_permission_denied; error=${e.message}"
+            )
+        } catch (e: Exception) {
+            DiagnosticLogger.log(
+                context, source, "SESSION_LAST_SEEN_SKIPPED", "N/A", "AUDIO",
+                "reason=audio_device_query_failed; error=${e.javaClass.simpleName}:${e.message}"
+            )
+            Log.e(TAG, "Unable to refresh last-seen timestamps", e)
         }
     }
 
