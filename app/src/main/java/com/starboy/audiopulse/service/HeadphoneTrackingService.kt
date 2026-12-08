@@ -67,6 +67,8 @@ class HeadphoneTrackingService : Service() {
         // startForegroundService() before the service must enter the foreground.
         startTrackingForegroundNotification()
         logLifecycle("started; foregroundState=FOREGROUND")
+        heartbeatHandler.removeCallbacks(heartbeatRunnable)
+        heartbeatHandler.postDelayed(heartbeatRunnable, LAST_SEEN_INTERVAL_MS)
         if (!listenersRegistered) {
             registerWiredReceiver()
             registerAudioDeviceCallback()

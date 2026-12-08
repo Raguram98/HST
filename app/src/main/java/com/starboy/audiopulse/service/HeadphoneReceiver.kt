@@ -48,13 +48,18 @@ class HeadphoneReceiver(private val eventSource: String = "manifest_receiver") :
         val deviceName = getBluetoothDeviceName(device, "Bluetooth $profile Device")
         val deviceAddress = getBluetoothDeviceAddress(device)
         val stateName = bluetoothStateName(state)
+        val previousState = intent.getIntExtra(BluetoothProfile.EXTRA_PREVIOUS_STATE, -1)
+        val realChange = previousState == -1 || previousState != state
 
         DiagnosticLogger.log(
             context, eventSource, "BLUETOOTH_CONNECTION_EVENT", deviceName,
             "BLUETOOTH_$profile",
-            "profile=$profile; action=${intent.action}; state=$stateName; rawState=$state; deviceAddress=${deviceAddress ?: "unknown"}; foregroundState=${DiagnosticLogger.getForegroundState()}; pid=${android.os.Process.myPid()}"
+            "profile=$profile; action=${intent.action}; state=$stateName; previousState=${bluetoothStateName(previousState)}; rawState=$state; realChange=$realChange; deviceAddress=${deviceAddress ?: "unknown"}; foregroundState=${DiagnosticLogger.getForegroundState()}; pid=${android.os.Process.myPid()}",
+            isReplay = !realChange
         )
-        Log.d(TAG, "Bluetooth $profile state=$stateName device=$deviceName address=$deviceAddress")
+        Log.d(TAG, "Bluetooth $profile state=$stateName realChange=$realChange device=$deviceName address=$deviceAddress")
+
+        if (!realChange) return
 
         val reason = "bluetooth_${profile.lowercase()}_${stateName.lowercase()}"
         when (state) {
