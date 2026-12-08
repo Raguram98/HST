@@ -43,21 +43,17 @@ class WiredHandoffPolicyTest {
     }
 
     @Test
-    fun wiredUnplugWithBluetoothStillConnected_allowsBluetoothSessionToReturn() {
-        assertTrue(
-            WiredHandoffPolicy.shouldCreateBluetoothAfterUnplug(
-                wiredSessionClosed = true,
-                bluetoothStillConnected = true,
-                bluetoothSessionAlreadyOpen = false
-            )
+    fun wiredUnplug_closesOnlyMatchingWiredSessionAndNeverCreatesBluetooth() {
+        val closeIds = WiredHandoffPolicy.wiredSessionIdsToCloseOnUnplug(
+            listOf(
+                OpenSessionSnapshot(93L, ConnectionType.BLUETOOTH, "AA:BB:CC:DD:EE:FF"),
+                OpenSessionSnapshot(94L, ConnectionType.WIRED, "WIRED:HEADSET")
+            ),
+            "wired:headset"
         )
-        assertFalse(
-            WiredHandoffPolicy.shouldCreateBluetoothAfterUnplug(
-                wiredSessionClosed = true,
-                bluetoothStillConnected = true,
-                bluetoothSessionAlreadyOpen = true
-            )
-        )
+
+        assertEquals(listOf(94L), closeIds)
+        assertFalse(closeIds.contains(93L))
     }
 
     @Test

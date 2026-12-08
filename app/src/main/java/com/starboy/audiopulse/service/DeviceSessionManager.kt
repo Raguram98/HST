@@ -253,6 +253,35 @@ object DeviceSessionManager {
 
         val stableAddress = storedAddress(connectionType, deviceAddress)
         eventMutex.withLock {
+            val dao = AppDatabase.getDatabase(context).sessionDao()
+            if (connectionType == ConnectionType.WIRED) {
+                val activeSessions = dao.getActiveSessions()
+                val wiredSessionIds = WiredHandoffPolicy.wiredSessionIdsToCloseOnUnplug(
+                    activeSessions.map { OpenSessionSnapshot(it.id, it.connectionType, it.deviceAddress) },
+                    stableAddress
+                )
+                val wiredSessions = activeSessions.filter { it.id in wiredSessionIds }
+                if (wiredSessions.isEmpty()) {
+                    DiagnosticLogger.log(
+                        context, source, "SESSION_CLOSE_SKIPPED", deviceName, connectionType.name,
+                        "reason=no_matching_active_session; deviceAddress=$stableAddress; trigger=$reason"
+                    )
+                    return@withLock
+                }
+
+                val now = System.currentTimeMillis()
+                wiredSessions.forEach { session ->
+                    dao.updateSession(session.copy(disconnectedTime = now, isActive = false))
+                    SessionLastSeenStore.clear(context, session.id)
+                    DiagnosticLogger.log(
+                        context, source, "SESSION_CLOSE", session.deviceName, session.connectionType.name,
+                        "sessionId=${session.id}; deviceAddress=$stableAddress; reason=$reason"
+                    )
+                }
+                Log.d(TAG, "Closed wired session(s) for $deviceAddress")
+                return@withLock
+            }
+
             val handoff = if (reason == "audio_device_removed" && connectionType == ConnectionType.BLUETOOTH) {
                 WiredHandoffStore.consumeRecent(context, stableAddress, System.currentTimeMillis())
             } else {

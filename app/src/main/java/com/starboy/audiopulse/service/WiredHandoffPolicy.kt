@@ -45,11 +45,15 @@ object WiredHandoffPolicy {
     fun shouldSkipWiredAudioAdded(openSessions: List<OpenSessionSnapshot>): Boolean =
         openSessions.any { it.connectionType == ConnectionType.BLUETOOTH }
 
-    fun shouldCreateBluetoothAfterUnplug(
-        wiredSessionClosed: Boolean,
-        bluetoothStillConnected: Boolean,
-        bluetoothSessionAlreadyOpen: Boolean
-    ): Boolean = wiredSessionClosed && bluetoothStillConnected && !bluetoothSessionAlreadyOpen
+    fun wiredSessionIdsToCloseOnUnplug(
+        openSessions: List<OpenSessionSnapshot>,
+        wiredAddress: String
+    ): List<Long> {
+        val stableAddress = normalize(wiredAddress)
+        return openSessions.filter {
+            it.connectionType == ConnectionType.WIRED && normalize(it.deviceAddress) == stableAddress
+        }.map { it.id }
+    }
 
     fun shouldSkipAudioRemoval(
         connectionType: ConnectionType,
