@@ -114,6 +114,19 @@ object DeviceSessionManager {
         } else deviceName
         eventMutex.withLock {
             val dao = AppDatabase.getDatabase(context).sessionDao()
+            if (connectionType == ConnectionType.WIRED && reason == "audio_device_added") {
+                val activeSessions = dao.getActiveSessions()
+                if (WiredHandoffPolicy.shouldSkipWiredAudioAdded(
+                        activeSessions.map { OpenSessionSnapshot(it.id, it.connectionType, it.deviceAddress) }
+                    )
+                ) {
+                    DiagnosticLogger.log(
+                        context, source, "SESSION_CREATE_SKIPPED", displayName, connectionType.name,
+                        "reason=bluetooth_session_active; trigger=audio_device_added; deviceAddress=$stableAddress"
+                    )
+                    return@withLock
+                }
+            }
             val existing = dao.getActiveSessionsForDevice(stableAddress)
             if (existing.isNotEmpty()) {
                 val confirmedAt = System.currentTimeMillis()

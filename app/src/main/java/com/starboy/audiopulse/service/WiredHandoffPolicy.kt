@@ -42,6 +42,9 @@ object WiredHandoffPolicy {
         }
     }
 
+    fun shouldSkipWiredAudioAdded(openSessions: List<OpenSessionSnapshot>): Boolean =
+        openSessions.any { it.connectionType == ConnectionType.BLUETOOTH }
+
     fun shouldCreateBluetoothAfterUnplug(
         wiredSessionClosed: Boolean,
         bluetoothStillConnected: Boolean,
