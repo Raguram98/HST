@@ -237,7 +237,14 @@ object DeviceSessionManager {
             } else {
                 null
             }
-            if (WiredHandoffPolicy.shouldSkipAudioRemoval(connectionType, reason, handoff != null)) {
+            val dao = AppDatabase.getDatabase(context).sessionDao()
+            val matchingSessions = dao.getActiveSessionsForDevice(stableAddress)
+            if (WiredHandoffPolicy.shouldSkipAudioRemoval(
+                    connectionType,
+                    reason,
+                    handoffAlreadyClosed = handoff != null && matchingSessions.isEmpty()
+                )
+            ) {
                 DiagnosticLogger.log(
                     context, source, "SESSION_CLOSE_SKIPPED", deviceName, connectionType.name,
                     "sessionId=${handoff?.closedSessionId ?: "unknown"}; deviceAddress=$stableAddress; " +
@@ -245,8 +252,6 @@ object DeviceSessionManager {
                 )
                 return@withLock
             }
-            val dao = AppDatabase.getDatabase(context).sessionDao()
-            val matchingSessions = dao.getActiveSessionsForDevice(stableAddress)
             if (matchingSessions.isEmpty()) {
                 DiagnosticLogger.log(
                     context, source, "SESSION_CLOSE_SKIPPED", deviceName, connectionType.name,
