@@ -20,6 +20,16 @@ object DeviceSessionManager {
     private const val TAG = "DeviceSessionManager"
     private val eventMutex = Mutex()
 
+    private fun hasConnectedWiredOutput(context: Context): Boolean = try {
+        val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any {
+            it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
+                it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES
+        }
+    } catch (_: Exception) {
+        false
+    }
+
     private fun normalizeAddress(address: String): String = address.trim().uppercase(Locale.US)
 
     /**
@@ -239,6 +249,21 @@ object DeviceSessionManager {
             }
             val dao = AppDatabase.getDatabase(context).sessionDao()
             val matchingSessions = dao.getActiveSessionsForDevice(stableAddress)
+            if (handoff == null &&
+                connectionType == ConnectionType.BLUETOOTH &&
+                reason == "audio_device_removed" &&
+                matchingSessions.isNotEmpty() &&
+                hasConnectedWiredOutput(context)
+            ) {
+                // The audio callback can race the wired broadcast. Leave the
+                // Bluetooth row open for wiredPlugged() to close with the handoff reason.
+                DiagnosticLogger.log(
+                    context, source, "SESSION_CLOSE_SKIPPED", deviceName, connectionType.name,
+                    "sessionId=${matchingSessions.first().id}; deviceAddress=$stableAddress; " +
+                        "reason=wired_handoff_pending; trigger=$reason"
+                )
+                return@withLock
+            }
             if (WiredHandoffPolicy.shouldSkipAudioRemoval(
                     connectionType,
                     reason,
