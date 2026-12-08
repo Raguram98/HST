@@ -64,7 +64,8 @@ class WiredConnectionReceiver : BroadcastReceiver() {
             DiagnosticLogger.log(
                 context, "tracking_service_receiver", "WIRED_CONNECTION_EVENT",
                 "Unknown Wired Device", "WIRED",
-                "rawState=$rawState; ignored=true; foregroundState=${DiagnosticLogger.getForegroundState()}; pid=${android.os.Process.myPid()}"
+                "rawState=$rawState; deviceAddress=${WiredDeviceIdentity.WIRED_DEVICE_ADDRESS}; " +
+                    "rawProductName=; displayName=Unknown Wired Device; ignored=true; foregroundState=${DiagnosticLogger.getForegroundState()}; pid=${android.os.Process.myPid()}"
             )
             return
         }
