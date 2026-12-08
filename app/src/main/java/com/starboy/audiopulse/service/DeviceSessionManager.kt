@@ -32,6 +32,10 @@ object DeviceSessionManager {
 
     private fun normalizeAddress(address: String): String = address.trim().uppercase(Locale.US)
 
+    private fun storedAddress(connectionType: ConnectionType, address: String): String =
+        if (connectionType == ConnectionType.WIRED) WiredDeviceIdentity.WIRED_DEVICE_ADDRESS
+        else address.trim()
+
     /**
      * Reads connected audio outputs and closes only addressed sessions whose
      * device is no longer present. If a Bluetooth output cannot expose its
@@ -47,16 +51,7 @@ object DeviceSessionManager {
                 when (device.type) {
                     AudioDeviceInfo.TYPE_WIRED_HEADSET,
                     AudioDeviceInfo.TYPE_WIRED_HEADPHONES -> {
-                        val name = device.productName?.toString()?.takeIf { it.isNotBlank() }
-                            ?: "Wired Headphones"
-                        val platformAddress = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                            device.address
-                        } else {
-                            ""
-                        }
-                        val address = platformAddress.takeIf { it.isNotBlank() }
-                            ?: "wired:headset"
-                        addresses.add(normalizeAddress(address))
+                        addresses.add(normalizeAddress(WiredDeviceIdentity.WIRED_DEVICE_ADDRESS))
                     }
                     AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
                     AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
@@ -102,7 +97,8 @@ object DeviceSessionManager {
         deviceName: String,
         connectionType: ConnectionType,
         source: String,
-        reason: String
+        reason: String,
+        rawProductName: String? = null
     ) {
         if (deviceAddress.isBlank()) {
             DiagnosticLogger.log(
@@ -112,7 +108,10 @@ object DeviceSessionManager {
             return
         }
 
-        val stableAddress = normalizeAddress(deviceAddress)
+        val stableAddress = storedAddress(connectionType, deviceAddress)
+        val displayName = if (connectionType == ConnectionType.WIRED) {
+            WiredDeviceName.resolve(rawProductName ?: deviceName, Build.MODEL.orEmpty(), Build.MANUFACTURER.orEmpty())
+        } else deviceName
         eventMutex.withLock {
             val dao = AppDatabase.getDatabase(context).sessionDao()
             val existing = dao.getActiveSessionsForDevice(stableAddress)
@@ -122,8 +121,9 @@ object DeviceSessionManager {
                     SessionLastSeenStore.update(context, session.id, confirmedAt)
                 }
                 DiagnosticLogger.log(
-                    context, source, "SESSION_CREATE_SKIPPED", deviceName, connectionType.name,
-                    "reason=duplicate_open_session; deviceAddress=$stableAddress; trigger=$reason"
+                    context, source, "SESSION_CREATE_SKIPPED", displayName, connectionType.name,
+                    "reason=duplicate_open_session; deviceAddress=$stableAddress; trigger=$reason" +
+                        if (connectionType == ConnectionType.WIRED) "; rawProductName=${rawProductName.orEmpty()}; displayName=$displayName" else ""
                 )
                 Log.d(TAG, "Skipping duplicate connection for $deviceAddress")
                 return
@@ -131,7 +131,7 @@ object DeviceSessionManager {
 
             val sessionId = dao.insertSession(
                 HeadphoneSession(
-                    deviceName = deviceName,
+                    deviceName = displayName,
                     connectionType = connectionType,
                     deviceAddress = stableAddress,
                     connectedTime = System.currentTimeMillis(),
@@ -141,8 +141,9 @@ object DeviceSessionManager {
             )
             SessionLastSeenStore.update(context, sessionId, System.currentTimeMillis())
             DiagnosticLogger.log(
-                context, source, "SESSION_CREATE", deviceName, connectionType.name,
-                "sessionId=$sessionId; deviceAddress=$stableAddress; reason=$reason"
+                context, source, "SESSION_CREATE", displayName, connectionType.name,
+                "sessionId=$sessionId; deviceAddress=$stableAddress; reason=$reason" +
+                    if (connectionType == ConnectionType.WIRED) "; rawProductName=${rawProductName.orEmpty()}; displayName=$displayName" else ""
             )
             Log.d(TAG, "Session started: $deviceName ($deviceAddress)")
         }
@@ -156,6 +157,7 @@ object DeviceSessionManager {
         context: Context,
         deviceAddress: String,
         deviceName: String,
+        rawProductName: String,
         source: String,
         eventTimestamp: Long
     ) {
@@ -167,7 +169,10 @@ object DeviceSessionManager {
             return
         }
 
-        val stableAddress = normalizeAddress(deviceAddress)
+        val stableAddress = WiredDeviceIdentity.WIRED_DEVICE_ADDRESS
+        val displayName = WiredDeviceName.resolve(
+            rawProductName, Build.MODEL.orEmpty(), Build.MANUFACTURER.orEmpty()
+        )
         eventMutex.withLock {
             val dao = AppDatabase.getDatabase(context).sessionDao()
             val activeSessions = dao.getActiveSessions()
@@ -188,7 +193,7 @@ object DeviceSessionManager {
             val actualWiredSessionId = decision.existingWiredSessionId ?: if (decision.shouldCreateWiredSession) {
                 dao.insertSession(
                     HeadphoneSession(
-                        deviceName = deviceName,
+                        deviceName = displayName,
                         connectionType = ConnectionType.WIRED,
                         deviceAddress = stableAddress,
                         connectedTime = eventTimestamp,
@@ -212,13 +217,15 @@ object DeviceSessionManager {
             if (decision.shouldCreateWiredSession) {
                 SessionLastSeenStore.update(context, actualWiredSessionId, eventTimestamp)
                 DiagnosticLogger.log(
-                    context, source, "SESSION_CREATE", deviceName, ConnectionType.WIRED.name,
-                    "sessionId=$actualWiredSessionId; deviceAddress=$stableAddress; reason=wired_plug_event"
+                    context, source, "SESSION_CREATE", displayName, ConnectionType.WIRED.name,
+                    "sessionId=$actualWiredSessionId; deviceAddress=$stableAddress; reason=wired_plug_event; " +
+                        "rawProductName=$rawProductName; displayName=$displayName"
                 )
             } else {
                 DiagnosticLogger.log(
-                    context, source, "SESSION_CREATE_SKIPPED", deviceName, ConnectionType.WIRED.name,
-                    "reason=duplicate_open_session; deviceAddress=$stableAddress; trigger=wired_plug_event"
+                    context, source, "SESSION_CREATE_SKIPPED", displayName, ConnectionType.WIRED.name,
+                    "reason=duplicate_open_session; deviceAddress=$stableAddress; trigger=wired_plug_event; " +
+                        "rawProductName=$rawProductName; displayName=$displayName"
                 )
             }
         }
@@ -240,7 +247,7 @@ object DeviceSessionManager {
             return
         }
 
-        val stableAddress = normalizeAddress(deviceAddress)
+        val stableAddress = storedAddress(connectionType, deviceAddress)
         eventMutex.withLock {
             val handoff = if (reason == "audio_device_removed" && connectionType == ConnectionType.BLUETOOTH) {
                 WiredHandoffStore.consumeRecent(context, stableAddress, System.currentTimeMillis())
@@ -327,7 +334,7 @@ object DeviceSessionManager {
                 val wired = device.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
                     device.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES
                 val stableAddress = address.takeIf { it.isNotBlank() }
-                    ?: if (wired) "wired:headset" else ""
+                    ?: if (wired) WiredDeviceIdentity.WIRED_DEVICE_ADDRESS else ""
                 if (stableAddress.isNotBlank()) connectedAddresses.add(normalizeAddress(stableAddress))
             }
 
@@ -431,9 +438,11 @@ object DeviceSessionManager {
                         if (decision.createReplacement) {
                             val newSessionId = dao.insertSession(
                                 HeadphoneSession(
-                                    deviceName = session.deviceName,
+                                    deviceName = if (session.connectionType == ConnectionType.WIRED) {
+                                        WiredDeviceName.resolve(session.deviceName, Build.MODEL.orEmpty(), Build.MANUFACTURER.orEmpty())
+                                    } else session.deviceName,
                                     connectionType = session.connectionType,
-                                    deviceAddress = normalizeAddress(session.deviceAddress),
+                                    deviceAddress = storedAddress(session.connectionType, session.deviceAddress),
                                     connectedTime = now,
                                     disconnectedTime = null,
                                     isActive = true
@@ -443,8 +452,11 @@ object DeviceSessionManager {
                             DiagnosticLogger.log(
                                 context, source, "SESSION_CREATE", session.deviceName,
                                 session.connectionType.name,
-                                "sessionId=$newSessionId; deviceAddress=${session.deviceAddress}; " +
-                                    "reason=reconnected_after_gap"
+                                "sessionId=$newSessionId; deviceAddress=${storedAddress(session.connectionType, session.deviceAddress)}; " +
+                                    "reason=reconnected_after_gap" +
+                                    if (session.connectionType == ConnectionType.WIRED) {
+                                        "; rawProductName=${session.deviceName}; displayName=${WiredDeviceName.resolve(session.deviceName, Build.MODEL.orEmpty(), Build.MANUFACTURER.orEmpty())}"
+                                    } else ""
                             )
                         }
                     }
