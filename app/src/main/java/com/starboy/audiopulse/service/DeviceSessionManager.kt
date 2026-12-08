@@ -166,6 +166,15 @@ object DeviceSessionManager {
                 stableAddress,
                 eventTimestamp
             )
+            val bluetoothSessionsToClose = decision.bluetoothSessionIdsToClose.mapNotNull { bluetoothSessionId ->
+                activeSessions.firstOrNull { it.id == bluetoothSessionId }
+            }
+            // Persist every Bluetooth close before inserting the wired session.
+            bluetoothSessionsToClose.forEach { session ->
+                dao.updateSession(session.copy(disconnectedTime = decision.closeTime, isActive = false))
+                SessionLastSeenStore.clear(context, session.id)
+            }
+
             val actualWiredSessionId = decision.existingWiredSessionId ?: if (decision.shouldCreateWiredSession) {
                 dao.insertSession(
                     HeadphoneSession(
@@ -181,10 +190,7 @@ object DeviceSessionManager {
                 0L
             }
 
-            decision.bluetoothSessionIdsToClose.forEach { bluetoothSessionId ->
-                val session = activeSessions.firstOrNull { it.id == bluetoothSessionId } ?: return@forEach
-                dao.updateSession(session.copy(disconnectedTime = decision.closeTime, isActive = false))
-                SessionLastSeenStore.clear(context, session.id)
+            bluetoothSessionsToClose.forEach { session ->
                 WiredHandoffStore.mark(context, session.deviceAddress, session.id, actualWiredSessionId, eventTimestamp)
                 DiagnosticLogger.log(
                     context, source, "SESSION_CLOSE", session.deviceName, session.connectionType.name,
