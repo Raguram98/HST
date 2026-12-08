@@ -68,6 +68,7 @@ class WiredConnectionReceiver : BroadcastReceiver() {
             return
         }
 
+        val eventTimestamp = System.currentTimeMillis()
         val connected = rawState == 1
         val currentDevices = getConnectedWiredDevices(context)
         val currentDevice = currentDevices.firstOrNull()
@@ -104,9 +105,12 @@ class WiredConnectionReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 if (connected) {
-                    DeviceSessionManager.connected(
-                        context, selectedDevice.address, selectedDevice.name,
-                        ConnectionType.WIRED, "tracking_service_receiver", "wired_plug_event"
+                    DeviceSessionManager.wiredPlugged(
+                        context,
+                        selectedDevice.address,
+                        selectedDevice.name,
+                        "tracking_service_receiver",
+                        eventTimestamp
                     )
                 } else {
                     DeviceSessionManager.disconnected(
