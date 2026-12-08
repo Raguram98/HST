@@ -7,6 +7,7 @@ import java.util.Locale
 data class OpenSessionSnapshot(val id: Long, val connectionType: ConnectionType, val deviceAddress: String)
 
 data class WiredPlugDecision(
+    val bluetoothSessionIdsToClose: List<Long> = emptyList(),
     val existingWiredSessionId: Long?,
     val shouldCreateWiredSession: Boolean,
     val skipReason: String? = null
@@ -49,6 +50,14 @@ object WiredHandoffPolicy {
 
     fun shouldSkipWiredAudioAdded(openSessions: List<OpenSessionSnapshot>): Boolean =
         openSessions.any { it.connectionType == ConnectionType.BLUETOOTH }
+
+    fun shouldDeferBluetoothAudioRemoval(
+        connectionType: ConnectionType,
+        reason: String,
+        wiredOutputConnected: Boolean,
+        matchingBluetoothSessionExists: Boolean
+    ): Boolean = connectionType == ConnectionType.BLUETOOTH &&
+        reason == "audio_device_removed" && wiredOutputConnected && matchingBluetoothSessionExists
 
     fun onBluetoothDisconnect(
         openSessions: List<OpenSessionSnapshot>,

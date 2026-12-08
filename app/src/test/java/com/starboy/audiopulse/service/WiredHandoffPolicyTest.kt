@@ -8,75 +8,100 @@ import org.junit.Test
 
 class WiredHandoffPolicyTest {
     @Test
-    fun wiredPlugWhileBluetoothOpen_skipsWithoutClosingOrCreatingWired() {
+    fun wiredPlugWhileBluetoothOpen_doesNotCloseBluetoothOrCreateWired() {
+        val bluetooth = OpenSessionSnapshot(93L, ConnectionType.BLUETOOTH, "AA:BB:CC:DD:EE:FF")
         val decision = WiredHandoffPolicy.onWiredPlug(
-            listOf(OpenSessionSnapshot(93L, ConnectionType.BLUETOOTH, "AA:BB:CC:DD:EE:FF")),
-            "wired:headset"
+            listOf(bluetooth),
+            WiredDeviceIdentity.WIRED_DEVICE_ADDRESS
         )
 
-        assertEquals(null, decision.existingWiredSessionId)
+        assertTrue(decision.bluetoothSessionIdsToClose.isEmpty())
         assertFalse(decision.shouldCreateWiredSession)
         assertEquals("bluetooth_session_active", decision.skipReason)
     }
 
     @Test
-    fun wiredPlugWithoutBluetoothSession_createsOnlyWiredSession() {
+    fun wiredPlugWithoutBluetoothSession_createsWiredSession() {
         val decision = WiredHandoffPolicy.onWiredPlug(
             emptyList(),
-            "wired:headset",
+            WiredDeviceIdentity.WIRED_DEVICE_ADDRESS
         )
 
         assertTrue(decision.bluetoothSessionIdsToClose.isEmpty())
         assertTrue(decision.shouldCreateWiredSession)
+        assertEquals(null, decision.skipReason)
     }
 
     @Test
-    fun secondWiredAddedCallback_reusesExistingWiredSession() {
-        val decision = WiredHandoffPolicy.onWiredPlug(
-            listOf(OpenSessionSnapshot(94L, ConnectionType.WIRED, "WIRED:HEADSET")),
-            "wired:headset",
+    fun wiredAudioAddedCallbackWhileBluetoothOpen_doesNotCreateWiredSession() {
+        val openSessions = listOf(
+            OpenSessionSnapshot(93L, ConnectionType.BLUETOOTH, "AA:BB:CC:DD:EE:FF")
         )
 
-        assertEquals(94L, decision.existingWiredSessionId)
-        assertFalse(decision.shouldCreateWiredSession)
-        assertTrue(decision.bluetoothSessionIdsToClose.isEmpty())
+        assertTrue(WiredHandoffPolicy.shouldSkipWiredAudioAdded(openSessions))
+        assertFalse(WiredHandoffPolicy.shouldSkipWiredAudioAdded(emptyList()))
     }
 
     @Test
-    fun wiredUnplug_closesOnlyMatchingWiredSessionAndNeverCreatesBluetooth() {
+    fun wiredUnplugWithBluetoothOpen_keepsBluetoothOpenAndCreatesNothing() {
+        val openSessions = listOf(
+            OpenSessionSnapshot(93L, ConnectionType.BLUETOOTH, "AA:BB:CC:DD:EE:FF")
+        )
+
+        val closeIds = WiredHandoffPolicy.wiredSessionIdsToCloseOnUnplug(
+            openSessions,
+            WiredDeviceIdentity.WIRED_DEVICE_ADDRESS
+        )
+
+        assertTrue(closeIds.isEmpty())
+        assertEquals(93L, openSessions.single().id)
+        assertEquals(ConnectionType.BLUETOOTH, openSessions.single().connectionType)
+    }
+
+    @Test
+    fun wiredUnplugWithWiredSessionOpen_closesOnlyWiredSession() {
         val closeIds = WiredHandoffPolicy.wiredSessionIdsToCloseOnUnplug(
             listOf(
                 OpenSessionSnapshot(93L, ConnectionType.BLUETOOTH, "AA:BB:CC:DD:EE:FF"),
                 OpenSessionSnapshot(94L, ConnectionType.WIRED, "WIRED:HEADSET")
             ),
-            "wired:headset"
+            WiredDeviceIdentity.WIRED_DEVICE_ADDRESS
         )
 
         assertEquals(listOf(94L), closeIds)
-        assertFalse(closeIds.contains(93L))
     }
 
     @Test
-    fun bluetoothAudioRemovalAfterHandoff_isSkippedButRealDisconnectIsNot() {
+    fun genuineBluetoothDisconnectWhileWiredConnected_closesBluetoothByAddressAndCreatesWired() {
+        val decision = WiredHandoffPolicy.onBluetoothDisconnect(
+            openSessions = listOf(
+                OpenSessionSnapshot(93L, ConnectionType.BLUETOOTH, "aa:bb:cc:dd:ee:ff")
+            ),
+            bluetoothAddress = "AA:BB:CC:DD:EE:FF",
+            wiredAddress = WiredDeviceIdentity.WIRED_DEVICE_ADDRESS,
+            wiredOutputConnected = true
+        )
+
+        assertEquals(listOf(93L), decision.bluetoothSessionIdsToClose)
+        assertTrue(decision.shouldCreateWiredSession)
+    }
+
+    @Test
+    fun bluetoothAudioRemovalDuringWiredPlayback_isDeferred() {
         assertTrue(
-            WiredHandoffPolicy.shouldSkipAudioRemoval(
-                ConnectionType.BLUETOOTH,
-                "audio_device_removed",
-                handoffAlreadyClosed = true
+            WiredHandoffPolicy.shouldDeferBluetoothAudioRemoval(
+                connectionType = ConnectionType.BLUETOOTH,
+                reason = "audio_device_removed",
+                wiredOutputConnected = true,
+                matchingBluetoothSessionExists = true
             )
         )
         assertFalse(
-            WiredHandoffPolicy.shouldSkipAudioRemoval(
-                ConnectionType.BLUETOOTH,
-                "audio_device_removed",
-                handoffAlreadyClosed = false
-            )
-        )
-        assertFalse(
-            WiredHandoffPolicy.shouldSkipAudioRemoval(
-                ConnectionType.BLUETOOTH,
-                "bluetooth_a2dp_disconnected",
-                handoffAlreadyClosed = true
+            WiredHandoffPolicy.shouldDeferBluetoothAudioRemoval(
+                connectionType = ConnectionType.BLUETOOTH,
+                reason = "audio_device_removed",
+                wiredOutputConnected = false,
+                matchingBluetoothSessionExists = true
             )
         )
     }

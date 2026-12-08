@@ -285,7 +285,6 @@ object DeviceSessionManager {
                 return@withLock
             }
 
-            val dao = AppDatabase.getDatabase(context).sessionDao()
             val matchingSessions = dao.getActiveSessionsForDevice(stableAddress)
             val isGenuineBluetoothDisconnect = connectionType == ConnectionType.BLUETOOTH &&
                 (reason == "bluetooth_a2dp_disconnected" || reason == "bluetooth_headset_disconnected")
@@ -301,10 +300,12 @@ object DeviceSessionManager {
             } else {
                 null
             }
-            if (connectionType == ConnectionType.BLUETOOTH &&
-                reason == "audio_device_removed" &&
-                matchingSessions.isNotEmpty() &&
-                hasConnectedWiredOutput(context)
+            if (WiredHandoffPolicy.shouldDeferBluetoothAudioRemoval(
+                    connectionType = connectionType,
+                    reason = reason,
+                    wiredOutputConnected = hasConnectedWiredOutput(context),
+                    matchingBluetoothSessionExists = matchingSessions.isNotEmpty()
+                )
             ) {
                 // A routing callback during wired playback is not proof of a
                 // Bluetooth disconnect. Wait for the Bluetooth profile event.
