@@ -8,18 +8,15 @@ import org.junit.Test
 
 class WiredHandoffPolicyTest {
     @Test
-    fun wiredPlug_closesBluetoothAtPlugTimestampBeforeOpeningWired() {
-        val plugTime = 21_10_45_447L
+    fun wiredPlugWhileBluetoothOpen_skipsWithoutClosingOrCreatingWired() {
         val decision = WiredHandoffPolicy.onWiredPlug(
             listOf(OpenSessionSnapshot(93L, ConnectionType.BLUETOOTH, "AA:BB:CC:DD:EE:FF")),
-            "wired:headset",
-            plugTime
+            "wired:headset"
         )
 
-        assertEquals(listOf(93L), decision.bluetoothSessionIdsToClose)
-        assertEquals(plugTime, decision.closeTime)
-        assertTrue(decision.shouldCreateWiredSession)
         assertEquals(null, decision.existingWiredSessionId)
+        assertFalse(decision.shouldCreateWiredSession)
+        assertEquals("bluetooth_session_active", decision.skipReason)
     }
 
     @Test
@@ -27,7 +24,6 @@ class WiredHandoffPolicyTest {
         val decision = WiredHandoffPolicy.onWiredPlug(
             emptyList(),
             "wired:headset",
-            100L
         )
 
         assertTrue(decision.bluetoothSessionIdsToClose.isEmpty())
@@ -39,7 +35,6 @@ class WiredHandoffPolicyTest {
         val decision = WiredHandoffPolicy.onWiredPlug(
             listOf(OpenSessionSnapshot(94L, ConnectionType.WIRED, "WIRED:HEADSET")),
             "wired:headset",
-            200L
         )
 
         assertEquals(94L, decision.existingWiredSessionId)

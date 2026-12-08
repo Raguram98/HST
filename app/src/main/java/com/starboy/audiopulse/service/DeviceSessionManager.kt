@@ -150,8 +150,9 @@ object DeviceSessionManager {
     }
 
     /**
-     * Atomically closes Bluetooth sessions and opens (or reuses) the wired
-     * session for a physical plug event. Both operations share eventMutex.
+     * Keeps an existing Bluetooth listening period intact when wired output
+     * is plugged in. A wired session is created only when no Bluetooth session
+     * is currently open.
      */
     suspend fun wiredPlugged(
         context: Context,
@@ -164,7 +165,7 @@ object DeviceSessionManager {
         if (deviceAddress.isBlank()) {
             DiagnosticLogger.log(
                 context, source, "SESSION_CREATE_SKIPPED", deviceName, ConnectionType.WIRED.name,
-                "reason=missing_device_address; trigger=wired_plug_event"
+                "reason=missing_device_address; trigger=wired_plug_event; eventTimestamp=$eventTimestamp"
             )
             return
         }
@@ -178,20 +179,30 @@ object DeviceSessionManager {
             val activeSessions = dao.getActiveSessions()
             val decision = WiredHandoffPolicy.onWiredPlug(
                 activeSessions.map { OpenSessionSnapshot(it.id, it.connectionType, it.deviceAddress) },
-                stableAddress,
-                eventTimestamp
+                stableAddress
             )
-            val bluetoothSessionsToClose = decision.bluetoothSessionIdsToClose.mapNotNull { bluetoothSessionId ->
-                activeSessions.firstOrNull { it.id == bluetoothSessionId }
-            }
-            // Persist every Bluetooth close before inserting the wired session.
-            bluetoothSessionsToClose.forEach { session ->
-                dao.updateSession(session.copy(disconnectedTime = decision.closeTime, isActive = false))
-                SessionLastSeenStore.clear(context, session.id)
+
+            if (decision.skipReason != null) {
+                DiagnosticLogger.log(
+                    context, source, "SESSION_CREATE_SKIPPED", displayName, ConnectionType.WIRED.name,
+                    "reason=${decision.skipReason}; trigger=wired_plug_event; deviceAddress=$stableAddress; " +
+                        "eventTimestamp=$eventTimestamp; rawProductName=$rawProductName; displayName=$displayName"
+                )
+                return@withLock
             }
 
-            val actualWiredSessionId = decision.existingWiredSessionId ?: if (decision.shouldCreateWiredSession) {
-                dao.insertSession(
+            if (decision.existingWiredSessionId != null) {
+                SessionLastSeenStore.update(context, decision.existingWiredSessionId, eventTimestamp)
+                DiagnosticLogger.log(
+                    context, source, "SESSION_CREATE_SKIPPED", displayName, ConnectionType.WIRED.name,
+                    "reason=duplicate_open_session; deviceAddress=$stableAddress; trigger=wired_plug_event; " +
+                        "eventTimestamp=$eventTimestamp; rawProductName=$rawProductName; displayName=$displayName"
+                )
+                return@withLock
+            }
+
+            if (decision.shouldCreateWiredSession) {
+                val sessionId = dao.insertSession(
                     HeadphoneSession(
                         deviceName = displayName,
                         connectionType = ConnectionType.WIRED,
@@ -201,31 +212,11 @@ object DeviceSessionManager {
                         isActive = true
                     )
                 )
-            } else {
-                0L
-            }
-
-            bluetoothSessionsToClose.forEach { session ->
-                WiredHandoffStore.mark(context, session.deviceAddress, session.id, actualWiredSessionId, eventTimestamp)
-                DiagnosticLogger.log(
-                    context, source, "SESSION_CLOSE", session.deviceName, session.connectionType.name,
-                    "sessionId=${session.id}; deviceAddress=${session.deviceAddress}; " +
-                        "reason=output_switched_to_wired; closeTime=${decision.closeTime}; handoffTo=$actualWiredSessionId"
-                )
-            }
-
-            if (decision.shouldCreateWiredSession) {
-                SessionLastSeenStore.update(context, actualWiredSessionId, eventTimestamp)
+                SessionLastSeenStore.update(context, sessionId, eventTimestamp)
                 DiagnosticLogger.log(
                     context, source, "SESSION_CREATE", displayName, ConnectionType.WIRED.name,
-                    "sessionId=$actualWiredSessionId; deviceAddress=$stableAddress; reason=wired_plug_event; " +
-                        "rawProductName=$rawProductName; displayName=$displayName"
-                )
-            } else {
-                DiagnosticLogger.log(
-                    context, source, "SESSION_CREATE_SKIPPED", displayName, ConnectionType.WIRED.name,
-                    "reason=duplicate_open_session; deviceAddress=$stableAddress; trigger=wired_plug_event; " +
-                        "rawProductName=$rawProductName; displayName=$displayName"
+                    "sessionId=$sessionId; deviceAddress=$stableAddress; reason=wired_plug_event; " +
+                        "eventTimestamp=$eventTimestamp; rawProductName=$rawProductName; displayName=$displayName"
                 )
             }
         }
