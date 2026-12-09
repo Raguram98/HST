@@ -52,8 +52,9 @@
 
                 <View
                     android:id="@+id/device_avatar_ring"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
+                    android:layout_width="52dp"
+                    android:layout_height="52dp"
+                    android:layout_gravity="center"
                     android:background="@drawable/bg_session_live_ring"
                     android:importantForAccessibility="no"
                     android:visibility="gone" />

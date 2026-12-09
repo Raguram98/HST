@@ -463,11 +463,11 @@ class SessionAdapter(
             binding.deviceAvatarRing.visibility = View.VISIBLE
             val ring = binding.deviceAvatarRing
             pulseAnimators = listOf(
-                ObjectAnimator.ofFloat(ring, View.SCALE_X, 1f, 1.045f, 1f),
-                ObjectAnimator.ofFloat(ring, View.SCALE_Y, 1f, 1.045f, 1f),
-                ObjectAnimator.ofFloat(ring, View.ALPHA, 1f, 0.48f, 1f)
+                ObjectAnimator.ofFloat(ring, View.SCALE_X, 1f, 1.2f, 1f),
+                ObjectAnimator.ofFloat(ring, View.SCALE_Y, 1f, 1.2f, 1f),
+                ObjectAnimator.ofFloat(ring, View.ALPHA, 1f, 0.35f, 1f)
             ).onEach { animator ->
-                animator.duration = 1500
+                animator.duration = 1600
                 animator.repeatCount = ValueAnimator.INFINITE
                 animator.interpolator = AccelerateDecelerateInterpolator()
             }
