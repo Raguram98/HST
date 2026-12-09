@@ -40,6 +40,15 @@
                 android:clipChildren="false"
                 android:clipToPadding="false">
 
+                <View
+                    android:id="@+id/device_avatar_glow"
+                    android:layout_width="60dp"
+                    android:layout_height="60dp"
+                    android:layout_gravity="center"
+                    android:background="@drawable/bg_session_live_glow"
+                    android:importantForAccessibility="no"
+                    android:visibility="gone" />
+
                 <ImageView
                     android:id="@+id/device_icon"
                     android:layout_width="44dp"
@@ -49,15 +58,6 @@
                     android:padding="10dp"
                     android:scaleType="fitCenter"
                     app:tint="?attr/colorOnSurface" />
-
-                <View
-                    android:id="@+id/device_avatar_ring"
-                    android:layout_width="52dp"
-                    android:layout_height="52dp"
-                    android:layout_gravity="center"
-                    android:background="@drawable/bg_session_live_ring"
-                    android:importantForAccessibility="no"
-                    android:visibility="gone" />
             </FrameLayout>
 
             <LinearLayout

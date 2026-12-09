@@ -412,7 +412,7 @@ class SessionAdapter(
 
             binding.statusConnectionText.text = connection
             updateDurationText(session)
-            binding.deviceAvatarRing.visibility = if (live) View.VISIBLE else View.GONE
+            binding.deviceAvatarGlow.visibility = if (live) View.VISIBLE else View.GONE
             binding.root.contentDescription =
                 "${if (live) "Live" else "Ended"}, $connection, ${if (live) "connected" else "lasted"} ${spokenDuration(durationSeconds)}"
         }
@@ -460,14 +460,14 @@ class SessionAdapter(
             if (pulseAnimators.isNotEmpty()) return
 
             stopLiveAnimations()
-            binding.deviceAvatarRing.visibility = View.VISIBLE
-            val ring = binding.deviceAvatarRing
+            binding.deviceAvatarGlow.visibility = View.VISIBLE
+            val glow = binding.deviceAvatarGlow
             pulseAnimators = listOf(
-                ObjectAnimator.ofFloat(ring, View.SCALE_X, 1f, 1.2f, 1f),
-                ObjectAnimator.ofFloat(ring, View.SCALE_Y, 1f, 1.2f, 1f),
-                ObjectAnimator.ofFloat(ring, View.ALPHA, 1f, 0.35f, 1f)
+                ObjectAnimator.ofFloat(glow, View.SCALE_X, 0.95f, 1.1f, 0.95f),
+                ObjectAnimator.ofFloat(glow, View.SCALE_Y, 0.95f, 1.1f, 0.95f),
+                ObjectAnimator.ofFloat(glow, View.ALPHA, 0.35f, 0.85f, 0.35f)
             ).onEach { animator ->
-                animator.duration = 1600
+                animator.duration = 1800
                 animator.repeatCount = ValueAnimator.INFINITE
                 animator.interpolator = AccelerateDecelerateInterpolator()
             }
@@ -477,9 +477,9 @@ class SessionAdapter(
         fun stopLiveAnimations() {
             pulseAnimators.forEach { it.cancel() }
             pulseAnimators = emptyList()
-            binding.deviceAvatarRing.alpha = 1f
-            binding.deviceAvatarRing.scaleX = 1f
-            binding.deviceAvatarRing.scaleY = 1f
+            binding.deviceAvatarGlow.alpha = 1f
+            binding.deviceAvatarGlow.scaleX = 1f
+            binding.deviceAvatarGlow.scaleY = 1f
         }
 
         fun stopUpdates() {
