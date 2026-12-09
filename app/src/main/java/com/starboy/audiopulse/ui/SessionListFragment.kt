@@ -40,7 +40,6 @@ class SessionListFragment : Fragment() {
     private lateinit var resultCountText: TextView
     private lateinit var emptyClearButton: View
     private lateinit var searchInput: EditText
-    private lateinit var subtitleText: TextView
     private lateinit var connectionChipGroup: ChipGroup
     private lateinit var timeChipGroup: ChipGroup
 
@@ -72,7 +71,6 @@ class SessionListFragment : Fragment() {
         resultCountText = view.findViewById(R.id.sessions_result_count)
         emptyClearButton = view.findViewById(R.id.empty_clear_filters)
         searchInput = view.findViewById(R.id.session_search_input)
-        subtitleText = view.findViewById(R.id.library_subtitle)
         connectionChipGroup = view.findViewById(R.id.connection_chip_group)
         timeChipGroup = view.findViewById(R.id.time_chip_group)
 
@@ -88,27 +86,6 @@ class SessionListFragment : Fragment() {
             edgeEffectFactory = BouncyEdgeEffectFactory()
             setHasFixedSize(false)
             addOnScrollListener(object : RecyclerView.OnScrollListener() {
-                private val collapseThreshold = dp(48)
-                private val expandThreshold = dp(16)
-                private var subtitleCollapsed = false
-
-                override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
-                    // Clamp spring overscroll offsets and use hysteresis to prevent
-                    // small bounce movements from repeatedly toggling the subtitle.
-                    val scrollOffset = recyclerView.computeVerticalScrollOffset().coerceAtLeast(0)
-                    val shouldCollapse = when {
-                        !subtitleCollapsed && scrollOffset >= collapseThreshold -> true
-                        subtitleCollapsed && scrollOffset <= expandThreshold -> false
-                        else -> subtitleCollapsed
-                    }
-
-                    if (shouldCollapse != subtitleCollapsed) {
-                        subtitleCollapsed = shouldCollapse
-                        // Alpha keeps the measured header height unchanged.
-                        subtitleText.alpha = if (subtitleCollapsed) 0f else 1f
-                    }
-                }
-
                 override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
                     if (newState != RecyclerView.SCROLL_STATE_IDLE) {
                         this@SessionListFragment.adapter.dismissActivePopup()
