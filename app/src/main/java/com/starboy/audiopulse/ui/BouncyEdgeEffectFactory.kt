@@ -5,63 +5,59 @@ import android.widget.EdgeEffect
 import androidx.dynamicanimation.animation.SpringAnimation
 import androidx.dynamicanimation.animation.SpringForce
 import androidx.recyclerview.widget.RecyclerView
+import kotlin.math.abs
+import kotlin.math.min
 
 class BouncyEdgeEffectFactory : RecyclerView.EdgeEffectFactory() {
 
     override fun createEdgeEffect(view: RecyclerView, direction: Int): EdgeEffect {
         return object : EdgeEffect(view.context) {
 
-            // Holds active spring animation
             private var translationAnim: SpringAnimation? = null
 
             override fun onPull(deltaDistance: Float, displacement: Float) {
-                super.onPull(deltaDistance, displacement)
                 handlePull(deltaDistance)
             }
 
             override fun onPull(deltaDistance: Float) {
-                super.onPull(deltaDistance)
                 handlePull(deltaDistance)
             }
 
             private fun handlePull(deltaDistance: Float) {
-                // Determine direction: pull down moves view down (+), pull up moves view up (-)
-                val sign = if (direction == DIRECTION_BOTTOM) -1 else 1
-                // Resistance factor (0.35f gives that weighted rubber band feeling)
+                val sign = if (direction == DIRECTION_BOTTOM) -1f else 1f
                 val translationYDelta = sign * view.height * deltaDistance * 0.35f
 
-                view.translationY += translationYDelta
                 translationAnim?.cancel()
+                view.translationY = (view.translationY + translationYDelta)
+                    .coerceIn(-view.height * 0.18f, view.height * 0.18f)
             }
 
             override fun onRelease() {
-                super.onRelease()
-                // If the view was dragged away, spring it back to 0
                 if (view.translationY != 0f) {
                     createSpring().start()
                 }
             }
 
             override fun onAbsorb(velocity: Int) {
-                super.onAbsorb(velocity)
-                // Fling momentum creates the blank pure black gap
-                val sign = if (direction == DIRECTION_BOTTOM) -1 else 1
-                val translationVelocity = sign * velocity * 0.5f
+                // EdgeEffect receives fling velocity in pixels/second. Give the
+                // content a visible initial displacement as well as spring momentum.
+                val sign = if (direction == DIRECTION_BOTTOM) -1f else 1f
+                val flingVelocity = abs(velocity.toFloat())
+                val displacement = min(view.height * 0.08f, flingVelocity * 0.025f)
+                    .coerceAtLeast(view.resources.displayMetrics.density * 8f)
 
+                translationAnim?.cancel()
+                view.translationY = sign * displacement
                 createSpring()
-                    .setStartVelocity(translationVelocity)
+                    .setStartVelocity(sign * flingVelocity * 0.08f)
                     .start()
             }
 
-            override fun draw(canvas: Canvas?): Boolean {
-                // Suppress Android's default stretch/glow rendering
-                return false
-            }
+            override fun draw(canvas: Canvas?): Boolean = false
 
             private fun createSpring(): SpringAnimation {
                 return SpringAnimation(view, SpringAnimation.TRANSLATION_Y, 0f).apply {
                     spring = SpringForce(0f).apply {
-                        // Bouncy and responsive
                         stiffness = SpringForce.STIFFNESS_LOW
                         dampingRatio = SpringForce.DAMPING_RATIO_MEDIUM_BOUNCY
                     }
