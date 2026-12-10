@@ -31,7 +31,7 @@ internal class SpringScrollPhysics(
     private var velocity = 0f
     private var displacement = 0f
 
-    private val deceleration = 4200f
+    private val deceleration = 7000f
     private val springStiffness = 190f
     private val dampingRatio = 0.72f
     private val springDamping = 2f * dampingRatio * sqrt(springStiffness)
