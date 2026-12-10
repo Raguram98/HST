@@ -3,6 +3,7 @@ package com.starboy.audiopulse.ui
 import android.content.Context
 import android.graphics.Canvas
 import android.util.AttributeSet
+import android.view.MotionEvent
 import android.widget.EdgeEffect
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -63,6 +64,13 @@ class SpringRecyclerView @JvmOverloads constructor(
         if (velocityY == 0) return super.fling(velocityX, velocityY)
         springPhysics.fling(velocityY.toFloat())
         return true
+    }
+
+    override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            springPhysics.interrupt()
+        }
+        return super.onInterceptTouchEvent(event)
     }
 
     override fun onDetachedFromWindow() {
