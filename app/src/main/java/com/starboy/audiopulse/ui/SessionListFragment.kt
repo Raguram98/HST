@@ -15,8 +15,6 @@ import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 import com.starboy.audiopulse.R
@@ -31,7 +29,7 @@ import java.util.Locale
 class SessionListFragment : Fragment() {
 
     private val viewModel: SessionViewModel by viewModels()
-    private lateinit var recyclerView: RecyclerView
+    private lateinit var recyclerView: SpringRecyclerView
     private lateinit var adapter: SessionAdapter
     private lateinit var emptyStateView: View
     private lateinit var emptyStateIcon: ImageView
@@ -83,7 +81,6 @@ class SessionListFragment : Fragment() {
         recyclerView.apply {
             layoutManager = LinearLayoutManager(requireContext())
             adapter = this@SessionListFragment.adapter
-            edgeEffectFactory = BouncyEdgeEffectFactory()
             setHasFixedSize(false)
             addOnScrollListener(object : RecyclerView.OnScrollListener() {
                 override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {

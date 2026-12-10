@@ -174,7 +174,7 @@
         android:layout_height="0dp"
         android:layout_weight="1">
 
-        <androidx.recyclerview.widget.RecyclerView
+        <com.starboy.audiopulse.ui.SpringRecyclerView
             android:id="@+id/sessions_recycler_view"
             android:layout_width="match_parent"
             android:layout_height="match_parent"

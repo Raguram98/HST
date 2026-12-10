@@ -4,15 +4,11 @@ import android.content.Context
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.widget.ScrollView
-import androidx.dynamicanimation.animation.SpringAnimation
-import androidx.dynamicanimation.animation.SpringForce
-import kotlin.math.abs
-import kotlin.math.min
+import kotlin.math.max
 
 /**
- * ScrollView with the same custom spring overscroll used by the Library list.
- * Android's platform stretch/glow is disabled; edge pulls and flings are
- * rendered by translating this view and springing it back into place.
+ * ScrollView adapter for the shared spring physics engine. Native touch
+ * scrolling is retained; fling motion and edge rebound are owned by the engine.
  */
 class SpringScrollView @JvmOverloads constructor(
     context: Context,
@@ -22,8 +18,13 @@ class SpringScrollView @JvmOverloads constructor(
 
     private var lastTouchY = 0f
     private var draggingPastEdge = false
-    private var pendingFlingVelocity = 0
-    private var translationAnim: SpringAnimation? = null
+
+    private val springPhysics = SpringScrollPhysics(
+        view = this,
+        readPosition = { scrollY },
+        readMaxPosition = { maxScrollY() },
+        scrollBy = { dy -> scrollBy(0, dy) }
+    )
 
     init {
         overScrollMode = OVER_SCROLL_NEVER
@@ -34,29 +35,34 @@ class SpringScrollView @JvmOverloads constructor(
             MotionEvent.ACTION_DOWN -> {
                 lastTouchY = event.y
                 draggingPastEdge = false
-                translationAnim?.cancel()
+                springPhysics.interrupt()
             }
 
             MotionEvent.ACTION_MOVE -> {
                 val deltaY = event.y - lastTouchY
                 val handled = super.onTouchEvent(event)
-                val maxScroll = maxScrollY()
-                val pullingPastTop = scrollY <= 0 && deltaY > 0f
-                val pullingPastBottom = scrollY >= maxScroll && deltaY < 0f
+                val atTopAndPulling = scrollY <= 0 && deltaY > 0f
+                val atBottomAndPulling = scrollY >= maxScrollY() && deltaY < 0f
 
-                if (pullingPastTop || pullingPastBottom) {
-                    translationAnim?.cancel()
-                    translationY = (translationY + deltaY * 0.28f)
-                        .coerceIn(-height * 0.16f, height * 0.16f)
+                if (atTopAndPulling || atBottomAndPulling) {
+                    springPhysics.pull(deltaY * 0.32f)
                     draggingPastEdge = true
                 }
                 lastTouchY = event.y
                 return handled
             }
 
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+            MotionEvent.ACTION_UP -> {
                 val handled = super.onTouchEvent(event)
-                if (draggingPastEdge) springBack()
+                if (draggingPastEdge) springPhysics.release()
+                draggingPastEdge = false
+                lastTouchY = 0f
+                return handled
+            }
+
+            MotionEvent.ACTION_CANCEL -> {
+                val handled = super.onTouchEvent(event)
+                if (draggingPastEdge) springPhysics.release()
                 draggingPastEdge = false
                 lastTouchY = 0f
                 return handled
@@ -67,61 +73,18 @@ class SpringScrollView @JvmOverloads constructor(
     }
 
     override fun fling(velocityY: Int) {
-        pendingFlingVelocity = velocityY
-        super.fling(velocityY)
-
-        if ((scrollY <= 0 && velocityY < 0) ||
-            (scrollY >= maxScrollY() && velocityY > 0)
-        ) {
-            absorbFling(velocityY)
+        if (draggingPastEdge) {
+            springPhysics.release(velocityY.toFloat())
+        } else {
+            springPhysics.fling(velocityY.toFloat())
         }
     }
 
-    override fun onScrollChanged(
-        left: Int,
-        top: Int,
-        oldLeft: Int,
-        oldTop: Int
-    ) {
-        super.onScrollChanged(left, top, oldLeft, oldTop)
-
-        val velocity = pendingFlingVelocity
-        if (velocity < 0 && top <= 0) {
-            absorbFling(velocity)
-        } else if (velocity > 0 && top >= maxScrollY()) {
-            absorbFling(velocity)
-        }
-    }
-
-    private fun absorbFling(velocityY: Int) {
-        if (velocityY == 0) return
-        pendingFlingVelocity = 0
-
-        val sign = if (velocityY > 0) -1f else 1f
-        val flingVelocity = abs(velocityY.toFloat())
-        val displacement = min(height * 0.08f, flingVelocity * 0.025f)
-            .coerceAtLeast(resources.displayMetrics.density * 8f)
-
-        translationAnim?.cancel()
-        translationY = sign * displacement
-        createSpring()
-            .setStartVelocity(sign * flingVelocity * 0.08f)
-            .start()
-    }
-
-    private fun springBack() {
-        if (translationY != 0f) createSpring().start()
+    override fun onDetachedFromWindow() {
+        springPhysics.cancelAndReset()
+        super.onDetachedFromWindow()
     }
 
     private fun maxScrollY(): Int =
-        ((getChildAt(0)?.height ?: 0) - height).coerceAtLeast(0)
-
-    private fun createSpring(): SpringAnimation {
-        return SpringAnimation(this, SpringAnimation.TRANSLATION_Y, 0f).apply {
-            spring = SpringForce(0f).apply {
-                stiffness = SpringForce.STIFFNESS_LOW
-                dampingRatio = SpringForce.DAMPING_RATIO_MEDIUM_BOUNCY
-            }
-        }.also { translationAnim = it }
-    }
+        max(0, (getChildAt(0)?.height ?: 0) - height)
 }
