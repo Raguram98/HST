@@ -6,7 +6,6 @@ import android.os.Bundle
 import android.provider.Settings
 import android.transition.AutoTransition
 import android.transition.TransitionManager
-import android.os.Build
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.LayoutInflater
@@ -30,6 +29,7 @@ import com.starboy.audiopulse.ui.viewmodels.SessionViewModel
 import kotlinx.coroutines.launch
 import java.util.Calendar
 import java.util.Locale
+import kotlin.math.abs
 
 /** Displays recorded headphone sessions grouped by local calendar date. */
 class SessionListFragment : Fragment() {
@@ -113,8 +113,7 @@ class SessionListFragment : Fragment() {
                     if (newState != RecyclerView.SCROLL_STATE_IDLE) {
                         this@SessionListFragment.adapter.dismissActivePopup()
                     } else if (hasPendingHeaderUpdate) {
-                        hasPendingHeaderUpdate = false
-                        renderHeaderState(animate = true)
+                        scheduleHeaderUpdateWhenIdle()
                     }
                 }
             })
@@ -140,20 +139,37 @@ class SessionListFragment : Fragment() {
     }
 
     private fun requestHeaderUpdate() {
-        if (recyclerView.scrollState != RecyclerView.SCROLL_STATE_IDLE) {
+        if (!isListMotionIdle()) {
             hasPendingHeaderUpdate = true
+            scheduleHeaderUpdateWhenIdle()
             return
         }
         renderHeaderState(animate = true)
     }
 
+    private fun isListMotionIdle(): Boolean =
+        recyclerView.scrollState == RecyclerView.SCROLL_STATE_IDLE &&
+            abs(recyclerView.translationY) < 0.5f
+
+    private fun scheduleHeaderUpdateWhenIdle() {
+        recyclerView.postOnAnimation {
+            if (!hasPendingHeaderUpdate || !isAdded) return@postOnAnimation
+            if (isListMotionIdle()) {
+                hasPendingHeaderUpdate = false
+                renderHeaderState(animate = true)
+            } else if (recyclerView.scrollState == RecyclerView.SCROLL_STATE_IDLE) {
+                // The custom spring can still be settling while RecyclerView reports IDLE.
+                scheduleHeaderUpdateWhenIdle()
+            }
+        }
+    }
+
     private fun renderHeaderState(animate: Boolean) {
-        val animationsEnabled = Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
-            Settings.Global.getFloat(
-                requireContext().contentResolver,
-                Settings.Global.ANIMATOR_DURATION_SCALE,
-                1f
-            ) > 0f
+        val animationsEnabled = Settings.Global.getFloat(
+            requireContext().contentResolver,
+            Settings.Global.ANIMATOR_DURATION_SCALE,
+            1f
+        ) > 0f
         if (animate && animationsEnabled) {
             TransitionManager.beginDelayedTransition(
                 view as ViewGroup,
