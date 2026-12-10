@@ -5,7 +5,7 @@ import android.graphics.Canvas
 import android.util.AttributeSet
 import android.widget.EdgeEffect
 import androidx.recyclerview.widget.RecyclerView
-import kotlin.math.max
+import androidx.recyclerview.widget.LinearLayoutManager
 
 /**
  * RecyclerView with the app-wide spring physics. New vertical lists can use
@@ -21,7 +21,22 @@ class SpringRecyclerView @JvmOverloads constructor(
         view = this,
         readPosition = { computeVerticalScrollOffset() },
         readMaxPosition = {
-            max(0, computeVerticalScrollRange() - computeVerticalScrollExtent())
+            val manager = layoutManager as? LinearLayoutManager
+            val itemCount = adapter?.itemCount ?: 0
+            val lastPosition = itemCount - 1
+            val lastItem = if (manager != null && lastPosition >= 0 &&
+                manager.findLastVisibleItemPosition() == lastPosition
+            ) manager.findViewByPosition(lastPosition) else null
+
+            if (lastItem != null && manager != null) {
+                val params = lastItem.layoutParams as RecyclerView.LayoutParams
+                val lastItemBottom = manager.getDecoratedBottom(lastItem) + params.bottomMargin
+                val viewportBottom = height - paddingBottom
+                if (lastItemBottom <= viewportBottom) computeVerticalScrollOffset()
+                else Int.MAX_VALUE
+            } else {
+                Int.MAX_VALUE
+            }
         },
         scrollBy = { dy -> scrollBy(0, dy) }
     )

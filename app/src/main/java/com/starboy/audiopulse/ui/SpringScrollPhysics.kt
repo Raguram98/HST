@@ -124,7 +124,14 @@ internal class SpringScrollPhysics(
 
         val reachedTop = after <= 0 && velocity < 0f
         val reachedBottom = after >= readMaxPosition() && velocity > 0f
-        val hitBoundary = abs(consumed) < abs(requested) || reachedTop || reachedBottom
+        // The scrollbar range is estimated for variable-height rows. Use the
+        // attached final item's real decorated bounds for the bottom boundary,
+        // while retaining the existing partial-consumption check at the top.
+        val hitBoundary = if (direction > 0f) {
+            reachedBottom
+        } else {
+            abs(consumed) < abs(requested) || reachedTop
+        }
 
         if (hitBoundary) {
             val edgeDirection = if (velocity >= 0f) -1f else 1f
