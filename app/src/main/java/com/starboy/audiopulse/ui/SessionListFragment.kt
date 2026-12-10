@@ -6,7 +6,6 @@ import android.os.Bundle
 import android.provider.Settings
 import android.transition.AutoTransition
 import android.transition.TransitionManager
-import android.view.ViewGroup
 import android.os.Build
 import android.text.Editable
 import android.text.TextWatcher
@@ -43,7 +42,6 @@ class SessionListFragment : Fragment() {
     private lateinit var emptyStateTitle: TextView
     private lateinit var emptyStateMessage: TextView
     private lateinit var resultCountText: TextView
-    private lateinit var headerContainer: ViewGroup
     private lateinit var searchSection: View
     private lateinit var filterSection: View
     private lateinit var subtitle: TextView
@@ -76,7 +74,6 @@ class SessionListFragment : Fragment() {
             true
         }
 
-        headerContainer = view.findViewById(R.id.library_header_container)
         searchSection = view.findViewById(R.id.library_search_section)
         filterSection = view.findViewById(R.id.library_filter_section)
         subtitle = view.findViewById(R.id.library_subtitle)
