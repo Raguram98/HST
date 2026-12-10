@@ -23,6 +23,7 @@ class SpringScrollView @JvmOverloads constructor(
         view = this,
         readPosition = { scrollY },
         readMaxPosition = { maxScrollY() },
+        isAtTop = { scrollY <= 0 },
         scrollBy = { dy -> scrollBy(0, dy) }
     )
 
