@@ -10,6 +10,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
+        android:id="@+id/library_header_container"
         android:paddingStart="20dp"
         android:paddingTop="16dp"
         android:paddingEnd="20dp"
@@ -26,15 +27,64 @@
             android:letterSpacing="0.14"
             android:textStyle="bold" />
 
-        <TextView
+        <LinearLayout
+            android:id="@+id/library_title_row"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Your sessions"
-            android:textColor="?attr/colorOnSurface"
-            android:textSize="28sp"
-            android:letterSpacing="-0.025"
-            android:textStyle="bold" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/library_title"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="Your sessions"
+                android:textColor="?attr/colorOnSurface"
+                android:textSize="28sp"
+                android:letterSpacing="-0.025"
+                android:textStyle="bold" />
+
+            <ImageButton
+                android:id="@+id/library_search_button"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Search"
+                android:padding="12dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_search"
+                app:tint="?attr/colorOnSurfaceVariant" />
+
+            <FrameLayout
+                android:layout_width="48dp"
+                android:layout_height="48dp">
+
+                <ImageButton
+                    android:id="@+id/library_filter_button"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Filter"
+                    android:padding="12dp"
+                    android:scaleType="centerInside"
+                    android:src="@drawable/ic_filter"
+                    app:tint="?attr/colorOnSurfaceVariant" />
+
+                <View
+                    android:id="@+id/library_filter_active_dot"
+                    android:layout_width="7dp"
+                    android:layout_height="7dp"
+                    android:layout_gravity="top|end"
+                    android:layout_marginTop="9dp"
+                    android:layout_marginEnd="9dp"
+                    android:background="@drawable/bg_filter_active_dot"
+                    android:visibility="gone" />
+            </FrameLayout>
+        </LinearLayout>
 
         <TextView
             android:id="@+id/library_subtitle"
@@ -46,9 +96,11 @@
             android:textSize="13sp" />
 
         <LinearLayout
+            android:id="@+id/library_search_section"
             android:layout_width="match_parent"
             android:layout_height="48dp"
             android:layout_marginTop="8dp"
+            android:visibility="gone"
             android:background="@drawable/bg_search_pill"
             android:gravity="center_vertical"
             android:orientation="horizontal"
@@ -80,6 +132,13 @@
                 android:textColorHint="?attr/colorOnSurfaceVariant"
                 android:textSize="14sp" />
         </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/library_filter_section"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -149,6 +208,7 @@
                     app:singleLine="true"
                     app:singleSelection="true" />
             </HorizontalScrollView>
+        </LinearLayout>
         </LinearLayout>
 
         <LinearLayout
