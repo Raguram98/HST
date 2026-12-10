@@ -38,6 +38,19 @@ class SpringRecyclerView @JvmOverloads constructor(
                 Int.MAX_VALUE
             }
         },
+        isAtTop = {
+            val manager = layoutManager as? LinearLayoutManager
+            val firstPosition = manager?.findFirstVisibleItemPosition() ?: NO_POSITION
+            val firstItem = if (manager != null && firstPosition == 0) {
+                manager.findViewByPosition(0)
+            } else {
+                null
+            }
+
+            manager != null && firstItem != null &&
+                manager.getDecoratedTop(firstItem) >= paddingTop &&
+                manager.getDecoratedBottom(firstItem) <= height - paddingBottom
+        },
         scrollBy = { dy -> scrollBy(0, dy) }
     )
 

@@ -19,6 +19,7 @@ internal class SpringScrollPhysics(
     private val view: View,
     private val readPosition: () -> Int,
     private val readMaxPosition: () -> Int,
+    private val isAtTop: () -> Boolean,
     private val scrollBy: (Int) -> Unit
 ) : Choreographer.FrameCallback {
 
@@ -122,16 +123,13 @@ internal class SpringScrollPhysics(
 
         velocity -= direction * deceleration * dt
 
-        val reachedTop = after <= 0 && velocity < 0f
+        val reachedTop = direction < 0f && isAtTop()
         val reachedBottom = after >= readMaxPosition() && velocity > 0f
-        // The scrollbar range is estimated for variable-height rows. Use the
-        // attached final item's real decorated bounds for the bottom boundary,
-        // while retaining the existing partial-consumption check at the top.
-        val hitBoundary = if (direction > 0f) {
-            reachedBottom
-        } else {
-            abs(consumed) < abs(requested) || reachedTop
-        }
+        // Detect both ends from real layout state: the top uses the first
+        // item's visibility, while the bottom uses the final item's bounds.
+        // Scrollbar estimates and partial consumption are unreliable for
+        // variable-height rows and must not trigger an early top bounce.
+        val hitBoundary = if (direction > 0f) reachedBottom else reachedTop
 
         if (hitBoundary) {
             val edgeDirection = if (velocity >= 0f) -1f else 1f
