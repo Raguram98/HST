@@ -42,6 +42,7 @@ class SessionListFragment : Fragment() {
     private lateinit var emptyStateTitle: TextView
     private lateinit var emptyStateMessage: TextView
     private lateinit var resultCountText: TextView
+    private lateinit var libraryHeaderContainer: View
     private lateinit var searchSection: View
     private lateinit var filterSection: View
     private lateinit var subtitle: TextView
@@ -74,6 +75,7 @@ class SessionListFragment : Fragment() {
             true
         }
 
+        libraryHeaderContainer = view.findViewById(R.id.library_header_container)
         searchSection = view.findViewById(R.id.library_search_section)
         filterSection = view.findViewById(R.id.library_filter_section)
         subtitle = view.findViewById(R.id.library_subtitle)
@@ -180,6 +182,8 @@ class SessionListFragment : Fragment() {
         searchSection.visibility = if (isSearchExpanded) View.VISIBLE else View.GONE
         filterSection.visibility = if (isFilterExpanded) View.VISIBLE else View.GONE
         subtitle.visibility = if (isSearchExpanded || isFilterExpanded) View.GONE else View.VISIBLE
+        libraryHeaderContainer.requestLayout()
+        libraryHeaderContainer.invalidate()
         updateFilterActiveDot()
     }
 
