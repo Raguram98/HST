@@ -3,9 +3,6 @@ package com.starboy.audiopulse.ui
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.os.Bundle
-import android.provider.Settings
-import android.transition.AutoTransition
-import android.transition.TransitionManager
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.LayoutInflater
@@ -29,7 +26,6 @@ import com.starboy.audiopulse.ui.viewmodels.SessionViewModel
 import kotlinx.coroutines.launch
 import java.util.Calendar
 import java.util.Locale
-import kotlin.math.abs
 
 /** Displays recorded headphone sessions grouped by local calendar date. */
 class SessionListFragment : Fragment() {
@@ -42,14 +38,6 @@ class SessionListFragment : Fragment() {
     private lateinit var emptyStateTitle: TextView
     private lateinit var emptyStateMessage: TextView
     private lateinit var resultCountText: TextView
-    private lateinit var libraryHeaderContainer: View
-    private lateinit var searchSection: View
-    private lateinit var filterSection: View
-    private lateinit var subtitle: TextView
-    private lateinit var filterActiveDot: View
-    private var isSearchExpanded = false
-    private var isFilterExpanded = false
-    private var hasPendingHeaderUpdate = false
     private lateinit var emptyClearButton: View
     private lateinit var searchInput: EditText
     private lateinit var connectionChipGroup: ChipGroup
@@ -75,19 +63,6 @@ class SessionListFragment : Fragment() {
             true
         }
 
-        libraryHeaderContainer = view.findViewById(R.id.library_header_container)
-        searchSection = view.findViewById(R.id.library_search_section)
-        filterSection = view.findViewById(R.id.library_filter_section)
-        subtitle = view.findViewById(R.id.library_subtitle)
-        filterActiveDot = view.findViewById(R.id.library_filter_active_dot)
-        view.findViewById<View>(R.id.library_search_button).setOnClickListener {
-            isSearchExpanded = !isSearchExpanded
-            requestHeaderUpdate()
-        }
-        view.findViewById<View>(R.id.library_filter_button).setOnClickListener {
-            isFilterExpanded = !isFilterExpanded
-            requestHeaderUpdate()
-        }
 
         recyclerView = view.findViewById(R.id.sessions_recycler_view)
         emptyStateView = view.findViewById(R.id.empty_state_view)
@@ -114,8 +89,6 @@ class SessionListFragment : Fragment() {
                 override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
                     if (newState != RecyclerView.SCROLL_STATE_IDLE) {
                         this@SessionListFragment.adapter.dismissActivePopup()
-                    } else if (hasPendingHeaderUpdate) {
-                        scheduleHeaderUpdateWhenIdle()
                     }
                 }
             })
@@ -138,59 +111,6 @@ class SessionListFragment : Fragment() {
                 applyFilters()
             }
         }
-    }
-
-    private fun requestHeaderUpdate() {
-        if (!isListMotionIdle()) {
-            hasPendingHeaderUpdate = true
-            scheduleHeaderUpdateWhenIdle()
-            return
-        }
-        renderHeaderState(animate = true)
-    }
-
-    private fun isListMotionIdle(): Boolean =
-        recyclerView.scrollState == RecyclerView.SCROLL_STATE_IDLE &&
-            abs(recyclerView.translationY) < 0.5f
-
-    private fun scheduleHeaderUpdateWhenIdle() {
-        recyclerView.postOnAnimation {
-            if (!hasPendingHeaderUpdate || !isAdded) return@postOnAnimation
-            if (isListMotionIdle()) {
-                hasPendingHeaderUpdate = false
-                renderHeaderState(animate = true)
-            } else if (recyclerView.scrollState == RecyclerView.SCROLL_STATE_IDLE) {
-                // The custom spring can still be settling while RecyclerView reports IDLE.
-                scheduleHeaderUpdateWhenIdle()
-            }
-        }
-    }
-
-    private fun renderHeaderState(animate: Boolean) {
-        val animationsEnabled = Settings.Global.getFloat(
-            requireContext().contentResolver,
-            Settings.Global.ANIMATOR_DURATION_SCALE,
-            1f
-        ) > 0f
-        if (animate && animationsEnabled) {
-            TransitionManager.beginDelayedTransition(
-                view as ViewGroup,
-                AutoTransition().setDuration(180)
-            )
-        }
-
-        searchSection.visibility = if (isSearchExpanded) View.VISIBLE else View.GONE
-        filterSection.visibility = if (isFilterExpanded) View.VISIBLE else View.GONE
-        subtitle.visibility = if (isSearchExpanded || isFilterExpanded) View.GONE else View.VISIBLE
-        libraryHeaderContainer.requestLayout()
-        libraryHeaderContainer.invalidate()
-        updateFilterActiveDot()
-    }
-
-    private fun updateFilterActiveDot() {
-        filterActiveDot.visibility = if (
-            selectedConnectionType != null || selectedTimeFilter != 0
-        ) View.VISIBLE else View.GONE
     }
 
     private fun setupFilterChips() {
@@ -293,7 +213,6 @@ class SessionListFragment : Fragment() {
 
         val filtersActive = query.isNotEmpty() ||
             selectedConnectionType != null || selectedTimeFilter != 0
-        updateFilterActiveDot()
         resultCountText.text = "${filteredSessions.size} ${if (filteredSessions.size == 1) "session" else "sessions"}"
 
         val showEmpty = filteredSessions.isEmpty()
