@@ -50,6 +50,10 @@ class DashboardFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
+        binding.settingsButton.root.setOnClickListener {
+            SettingsNavigation.open(requireContext())
+        }
+
         viewLifecycleOwner.lifecycleScope.launch {
             viewModel.allSessions.collect { sessions ->
                 latestSessions = sessions

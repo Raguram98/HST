@@ -63,6 +63,10 @@ class SessionListFragment : Fragment() {
             true
         }
 
+        view.findViewById<View>(R.id.settings_button).setOnClickListener {
+            SettingsNavigation.open(requireContext())
+        }
+
 
         recyclerView = view.findViewById(R.id.sessions_recycler_view)
         emptyStateView = view.findViewById(R.id.empty_state_view)

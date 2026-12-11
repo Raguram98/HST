@@ -26,15 +26,27 @@
             android:letterSpacing="0.14"
             android:textStyle="bold" />
 
-        <TextView
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Your sessions"
-            android:textColor="?attr/colorOnSurface"
-            android:textSize="28sp"
-            android:letterSpacing="-0.025"
-            android:textStyle="bold" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Your sessions"
+                android:textColor="?attr/colorOnSurface"
+                android:textSize="28sp"
+                android:letterSpacing="-0.025"
+                android:textStyle="bold" />
+
+            <include
+                android:id="@+id/settings_button"
+                layout="@layout/view_settings_button" />
+        </LinearLayout>
 
         <TextView
             android:id="@+id/library_subtitle"
