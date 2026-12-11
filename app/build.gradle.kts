@@ -4,6 +4,9 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
+val gitSha = System.getenv("GITHUB_SHA")?.takeIf { it.isNotBlank() }?.take(7) ?: "local"
+val githubRunNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
+
 val hasReleaseSigning = listOf(
     System.getenv("KEYSTORE_PASSWORD"),
     System.getenv("KEY_ALIAS"),
@@ -18,8 +21,9 @@ android {
         applicationId = "com.starboy.headphonetracker"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
+        versionCode = githubRunNumber ?: 1
         versionName = "1.0"
+        buildConfigField("String", "GIT_SHA", "\"$gitSha\"")
     }
 
     signingConfigs {
@@ -44,6 +48,7 @@ android {
     buildFeatures {
         compose = false
         viewBinding = true
+        buildConfig = true
     }
 
     compileOptions {
