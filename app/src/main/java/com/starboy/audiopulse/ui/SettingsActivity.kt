@@ -195,7 +195,7 @@ class SettingsActivity : AppCompatActivity() {
         val textView = makeText(value, size, bold)
         container.addView(textView, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { topMargin = dp(topMargin) })
+        ).apply { this.topMargin = dp(topMargin) })
     }
 
     private fun makeText(value: String, size: Float, bold: Boolean): TextView {
