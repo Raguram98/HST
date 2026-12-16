@@ -59,8 +59,12 @@ class SessionListFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
 
         view.findViewById<TextView>(R.id.library_header).setOnLongClickListener {
-            startActivity(Intent(requireContext(), SettingsActivity::class.java))
+            startActivity(Intent(requireContext(), DiagnosticsActivity::class.java))
             true
+        }
+
+        view.findViewById<View>(R.id.settings_button).setOnClickListener {
+            SettingsNavigation.open(requireContext())
         }
 
 

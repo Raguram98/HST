@@ -28,17 +28,29 @@
             android:letterSpacing="0.14"
             android:textStyle="bold" />
 
-        <TextView
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Your listening,\nin numbers."
-            android:textColor="?attr/colorOnSurface"
-            android:textSize="28sp"
-            android:fontFamily="sans"
-            android:letterSpacing="-0.025"
-            android:lineSpacingExtra="-2dp"
-            android:textStyle="bold" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Your listening,\nin numbers."
+                android:textColor="?attr/colorOnSurface"
+                android:textSize="28sp"
+                android:fontFamily="sans"
+                android:letterSpacing="-0.025"
+                android:lineSpacingExtra="-2dp"
+                android:textStyle="bold" />
+
+            <include
+                android:id="@+id/settings_button"
+                layout="@layout/view_settings_button" />
+        </LinearLayout>
 
         <TextView
             android:layout_width="match_parent"
