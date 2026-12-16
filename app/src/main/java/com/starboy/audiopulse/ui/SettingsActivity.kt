@@ -8,21 +8,36 @@ import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.Spinner
 import android.widget.TextView
+import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.materialswitch.MaterialSwitch
+import com.google.android.material.snackbar.Snackbar
 import com.starboy.audiopulse.R
 import com.starboy.audiopulse.data.EarSafetyPreferences
+import com.starboy.audiopulse.data.EarSafetySettings
 import java.util.Locale
 
 class SettingsActivity : AppCompatActivity() {
     private lateinit var preferences: EarSafetyPreferences
     private lateinit var container: LinearLayout
+    private lateinit var savedSettings: EarSafetySettings
+    private lateinit var pendingSettings: EarSafetySettings
+    private lateinit var saveButton: MaterialButton
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_settings)
         preferences = EarSafetyPreferences(this)
         container = findViewById(R.id.settings_container)
+        findViewById<View>(R.id.settings_back).setOnClickListener { finish() }
+        savedSettings = preferences.readAll()
+        pendingSettings = savedSettings
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                finish()
+            }
+        })
         buildSettingsPage()
     }
 
@@ -31,52 +46,83 @@ class SettingsActivity : AppCompatActivity() {
         addText("Choose how listening reminders and warnings should be configured.", 14f, false, 8)
 
         addSection("Listening")
-        addSwitch("Listening warning", "Enable the first listening-duration warning.", preferences.listeningWarningEnabled) {
-            preferences.listeningWarningEnabled = it
+        addSwitch("Listening warning", "Enable the first listening-duration warning.", pendingSettings.listeningWarningEnabled) {
+            updatePending { copy(listeningWarningEnabled = it) }
         }
         addSlider("First warning", "Time before the first listening warning.", 15, 180, 15,
-            preferences.firstWarningMinutes, " min") { preferences.firstWarningMinutes = it }
+            pendingSettings.firstWarningMinutes, " min") {
+            updatePending { copy(firstWarningMinutes = it) }
+        }
         addSlider("Break gap", "A pause of this duration with no active headphone session resets the listening timer. This is separate from break reminders.",
-            1, 30, 1, preferences.breakGapMinutes, " min") { preferences.breakGapMinutes = it }
+            1, 30, 1, pendingSettings.breakGapMinutes, " min") {
+            updatePending { copy(breakGapMinutes = it) }
+        }
 
         addSection("Volume")
-        addSwitch("Volume warning", "Enable a warning when the configured volume threshold is exceeded.", preferences.volumeWarningEnabled) {
-            preferences.volumeWarningEnabled = it
+        addSwitch("Volume warning", "Enable a warning when the configured volume threshold is exceeded.", pendingSettings.volumeWarningEnabled) {
+            updatePending { copy(volumeWarningEnabled = it) }
         }
         addSlider("Volume threshold", "Configured warning threshold.", 50, 100, 5,
-            preferences.volumeThresholdPercent, "%") { preferences.volumeThresholdPercent = it }
+            pendingSettings.volumeThresholdPercent, "%") {
+            updatePending { copy(volumeThresholdPercent = it) }
+        }
         addSpinner("Warning frequency", "How often the volume warning should be configured to appear.",
             listOf(EarSafetyPreferences.FREQUENCY_ONCE_PER_SESSION,
                 EarSafetyPreferences.FREQUENCY_EVERY_TIME, EarSafetyPreferences.FREQUENCY_OFF),
-            preferences.volumeWarningFrequency) { preferences.volumeWarningFrequency = it }
+            pendingSettings.volumeWarningFrequency) {
+            updatePending { copy(volumeWarningFrequency = it) }
+        }
 
         addSection("Break reminders")
-        addSwitch("Break reminders", "Enable recurring break reminder preferences.", preferences.breakRemindersEnabled) {
-            preferences.breakRemindersEnabled = it
+        addSwitch("Break reminders", "Enable recurring break reminder preferences.", pendingSettings.breakRemindersEnabled) {
+            updatePending { copy(breakRemindersEnabled = it) }
         }
         addSlider("Reminder interval", "Time between configured break reminders after the first warning.",
-            5, 60, 5, preferences.breakReminderIntervalMinutes, " min") {
-            preferences.breakReminderIntervalMinutes = it
+            5, 60, 5, pendingSettings.breakReminderIntervalMinutes, " min") {
+            updatePending { copy(breakReminderIntervalMinutes = it) }
         }
 
         addSection("Quiet hours")
-        addSwitch("Quiet hours", "Configure a period when alerts should be kept quiet.", preferences.quietHoursEnabled) {
-            preferences.quietHoursEnabled = it
+        addSwitch("Quiet hours", "Configure a period when alerts should be kept quiet.", pendingSettings.quietHoursEnabled) {
+            updatePending { copy(quietHoursEnabled = it) }
         }
-        addTimePicker("Start", preferences.quietHoursStartMinutes) {
-            preferences.quietHoursStartMinutes = it
+        addTimePicker("Start", pendingSettings.quietHoursStartMinutes) {
+            updatePending { copy(quietHoursStartMinutes = it) }
         }
-        addTimePicker("End", preferences.quietHoursEndMinutes) {
-            preferences.quietHoursEndMinutes = it
+        addTimePicker("End", pendingSettings.quietHoursEndMinutes) {
+            updatePending { copy(quietHoursEndMinutes = it) }
         }
 
         addSection("Delivery")
-        addSwitch("Notifications", "Allow alert delivery through notifications.", preferences.notificationDeliveryEnabled) {
-            preferences.notificationDeliveryEnabled = it
+        addSwitch("Notifications", "Allow alert delivery through notifications.", pendingSettings.notificationDeliveryEnabled) {
+            updatePending { copy(notificationDeliveryEnabled = it) }
         }
-        addSwitch("In-app banner", "Allow alert delivery through an in-app banner.", preferences.inAppBannerEnabled) {
-            preferences.inAppBannerEnabled = it
+        addSwitch("In-app banner", "Allow alert delivery through an in-app banner.", pendingSettings.inAppBannerEnabled) {
+            updatePending { copy(inAppBannerEnabled = it) }
         }
+
+        saveButton = MaterialButton(this).apply {
+            text = "Save"
+            isAllCaps = false
+            isEnabled = false
+            setOnClickListener { saveSettings() }
+        }
+        container.addView(saveButton, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(48)
+        ).apply { topMargin = dp(24) })
+    }
+
+    private fun updatePending(update: EarSafetySettings.() -> EarSafetySettings) {
+        pendingSettings = pendingSettings.update()
+        saveButton.isEnabled = pendingSettings != savedSettings
+    }
+
+    private fun saveSettings() {
+        preferences.saveAll(pendingSettings)
+        savedSettings = preferences.readAll()
+        pendingSettings = savedSettings
+        saveButton.isEnabled = false
+        Snackbar.make(container, "Settings saved", Snackbar.LENGTH_SHORT).show()
     }
 
     private fun addSection(title: String) {
@@ -158,23 +204,26 @@ class SettingsActivity : AppCompatActivity() {
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply { topMargin = dp(4) })
 
-        var ignoreInitialSelection = true
+        var currentSelection = selectedValue
         spinner.onItemSelectedListener = SimpleItemSelectedListener { position ->
-            if (ignoreInitialSelection) ignoreInitialSelection = false
-            else onChanged(options[position])
+            val selected = options[position]
+            if (selected != currentSelection) {
+                currentSelection = selected
+                onChanged(selected)
+            }
         }
     }
 
     private fun addTimePicker(title: String, initialMinutes: Int, onChanged: (Int) -> Unit) {
         addText(title, 14f, true, 14)
-        val timeButton = com.google.android.material.button.MaterialButton(this)
+        val timeButton = MaterialButton(this)
         timeButton.isAllCaps = false
         timeButton.text = formatTime(initialMinutes)
         timeButton.setOnClickListener {
             val currentMinutes = if (title == "Start") {
-                preferences.quietHoursStartMinutes
+                pendingSettings.quietHoursStartMinutes
             } else {
-                preferences.quietHoursEndMinutes
+                pendingSettings.quietHoursEndMinutes
             }
             TimePickerDialog(this@SettingsActivity, { _, hour, minute ->
                 val minutes = hour * 60 + minute
