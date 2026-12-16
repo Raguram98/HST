@@ -16,6 +16,7 @@ import com.starboy.audiopulse.databinding.FragmentDashboardBinding
 import com.starboy.audiopulse.ui.viewmodels.SessionViewModel
 import kotlinx.coroutines.launch
 import java.util.Calendar
+import java.util.Locale
 
 /** Fragment that displays listening statistics and device insights. */
 class DashboardFragment : Fragment() {
@@ -66,7 +67,7 @@ class DashboardFragment : Fragment() {
 
     private fun updateDashboard(sessions: List<HeadphoneSession>) {
         val totalDuration = sessions.sumOf { it.getDurationMs() }
-        binding.totalDurationText.text = viewModel.formatDuration(totalDuration)
+        binding.totalDurationText.text = formatInsightsDuration(totalDuration)
         binding.sessionCountText.text = sessions.size.toString()
 
         val startOfToday = Calendar.getInstance().apply {
@@ -88,12 +89,12 @@ class DashboardFragment : Fragment() {
         val bluetoothSessions = sessions.filter { it.connectionType == ConnectionType.BLUETOOTH }
         val wiredSessions = sessions.filter { it.connectionType == ConnectionType.WIRED }
 
-        binding.bluetoothDurationText.text = viewModel.formatDuration(
+        binding.bluetoothDurationText.text = formatInsightsDuration(
             bluetoothSessions.sumOf { it.getDurationMs() }
         )
         binding.bluetoothCountText.text = sessionCountLabel(bluetoothSessions.size)
 
-        binding.wiredDurationText.text = viewModel.formatDuration(
+        binding.wiredDurationText.text = formatInsightsDuration(
             wiredSessions.sumOf { it.getDurationMs() }
         )
         binding.wiredCountText.text = sessionCountLabel(wiredSessions.size)
@@ -122,6 +123,15 @@ class DashboardFragment : Fragment() {
         binding.favoriteDeviceIcon.setImageResource(
             if (isBluetooth) R.drawable.ic_headphones else R.drawable.ic_audio_jack
         )
+    }
+
+    private fun formatInsightsDuration(durationMs: Long): String {
+        val totalSeconds = durationMs / 1000
+        val hours = totalSeconds / 3600
+        val minutes = (totalSeconds % 3600) / 60
+        val seconds = totalSeconds % 60
+
+        return String.format(Locale.getDefault(), "%d:%02d:%02d", hours, minutes, seconds)
     }
 
     private fun sessionCountLabel(count: Int): String =
