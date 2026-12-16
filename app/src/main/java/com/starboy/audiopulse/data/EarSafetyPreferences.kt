@@ -2,6 +2,22 @@ package com.starboy.audiopulse.data
 
 import android.content.Context
 
+data class EarSafetySettings(
+    val listeningWarningEnabled: Boolean,
+    val firstWarningMinutes: Int,
+    val breakGapMinutes: Int,
+    val volumeWarningEnabled: Boolean,
+    val volumeThresholdPercent: Int,
+    val volumeWarningFrequency: String,
+    val breakRemindersEnabled: Boolean,
+    val breakReminderIntervalMinutes: Int,
+    val quietHoursEnabled: Boolean,
+    val quietHoursStartMinutes: Int,
+    val quietHoursEndMinutes: Int,
+    val notificationDeliveryEnabled: Boolean,
+    val inAppBannerEnabled: Boolean
+)
+
 class EarSafetyPreferences(context: Context) {
     private val preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
 
@@ -63,6 +79,46 @@ class EarSafetyPreferences(context: Context) {
     var inAppBannerEnabled: Boolean
         get() = preferences.getBoolean(KEY_IN_APP_BANNER_ENABLED, true)
         set(value) = preferences.edit().putBoolean(KEY_IN_APP_BANNER_ENABLED, value).apply()
+
+    fun readAll(): EarSafetySettings {
+        return EarSafetySettings(
+            listeningWarningEnabled = listeningWarningEnabled,
+            firstWarningMinutes = firstWarningMinutes,
+            breakGapMinutes = breakGapMinutes,
+            volumeWarningEnabled = volumeWarningEnabled,
+            volumeThresholdPercent = volumeThresholdPercent,
+            volumeWarningFrequency = volumeWarningFrequency,
+            breakRemindersEnabled = breakRemindersEnabled,
+            breakReminderIntervalMinutes = breakReminderIntervalMinutes,
+            quietHoursEnabled = quietHoursEnabled,
+            quietHoursStartMinutes = quietHoursStartMinutes,
+            quietHoursEndMinutes = quietHoursEndMinutes,
+            notificationDeliveryEnabled = notificationDeliveryEnabled,
+            inAppBannerEnabled = inAppBannerEnabled
+        )
+    }
+
+    fun saveAll(settings: EarSafetySettings) {
+        preferences.edit()
+            .putBoolean(KEY_LISTENING_WARNING_ENABLED, settings.listeningWarningEnabled)
+            .putInt(KEY_FIRST_WARNING_MINUTES, settings.firstWarningMinutes.coerceIn(15, 180))
+            .putInt(KEY_BREAK_GAP_MINUTES, settings.breakGapMinutes.coerceIn(1, 30))
+            .putBoolean(KEY_VOLUME_WARNING_ENABLED, settings.volumeWarningEnabled)
+            .putInt(KEY_VOLUME_THRESHOLD_PERCENT, settings.volumeThresholdPercent.coerceIn(50, 100))
+            .putString(
+                KEY_VOLUME_WARNING_FREQUENCY,
+                if (settings.volumeWarningFrequency in FREQUENCIES) settings.volumeWarningFrequency
+                else FREQUENCY_ONCE_PER_SESSION
+            )
+            .putBoolean(KEY_BREAK_REMINDERS_ENABLED, settings.breakRemindersEnabled)
+            .putInt(KEY_BREAK_REMINDER_INTERVAL_MINUTES, settings.breakReminderIntervalMinutes.coerceIn(5, 60))
+            .putBoolean(KEY_QUIET_HOURS_ENABLED, settings.quietHoursEnabled)
+            .putInt(KEY_QUIET_HOURS_START_MINUTES, settings.quietHoursStartMinutes.coerceIn(0, 1439))
+            .putInt(KEY_QUIET_HOURS_END_MINUTES, settings.quietHoursEndMinutes.coerceIn(0, 1439))
+            .putBoolean(KEY_NOTIFICATION_DELIVERY_ENABLED, settings.notificationDeliveryEnabled)
+            .putBoolean(KEY_IN_APP_BANNER_ENABLED, settings.inAppBannerEnabled)
+            .apply()
+    }
 
     companion object {
         private const val PREFERENCES_NAME = "ear_safety_settings"
