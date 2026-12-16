@@ -35,13 +35,16 @@ class HeadphoneTrackingService : Service() {
         private const val CHANNEL_ID = "headphone_tracking"
         private const val NOTIFICATION_ID = 4101
         private const val LAST_SEEN_INTERVAL_MS = 15_000L
+        private const val EAR_SAFETY_TICK_INTERVAL_MS = 1_000L
     }
 
     private var wiredReceiver: WiredConnectionReceiver? = null
     private var audioDeviceCallback: AudioDeviceCallback? = null
     private var listenersRegistered = false
+    private var earSafetyTickLoopStarted = false
     private lateinit var audioManager: AudioManager
     private val heartbeatHandler = Handler(Looper.getMainLooper())
+    private val earSafetyHandler = Handler(Looper.getMainLooper())
     private val serviceScope = CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
     private val heartbeatRunnable = object : Runnable {
         override fun run() {
@@ -88,6 +91,10 @@ class HeadphoneTrackingService : Service() {
                     registerAudioDeviceCallback()
                     listenersRegistered = true
                 }
+                if (!earSafetyTickLoopStarted) {
+                    earSafetyTickLoopStarted = true
+                    runEarSafetyTick()
+                }
             }
         }
         return START_STICKY
@@ -95,6 +102,8 @@ class HeadphoneTrackingService : Service() {
 
     override fun onDestroy() {
         heartbeatHandler.removeCallbacks(heartbeatRunnable)
+        earSafetyHandler.removeCallbacksAndMessages(null)
+        earSafetyTickLoopStarted = false
         serviceScope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
         try {
             wiredReceiver?.let { unregisterReceiver(it) }
@@ -116,6 +125,25 @@ class HeadphoneTrackingService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    private fun runEarSafetyTick() {
+        serviceScope.launch {
+            try {
+                EarSafetyEngine.tick(applicationContext)
+            } catch (e: Exception) {
+                Log.e(TAG, "Ear safety timer tick failed", e)
+            } finally {
+                if (earSafetyTickLoopStarted &&
+                    serviceScope.coroutineContext[kotlinx.coroutines.Job]?.isActive == true
+                ) {
+                    earSafetyHandler.postDelayed(
+                        { runEarSafetyTick() },
+                        EAR_SAFETY_TICK_INTERVAL_MS
+                    )
+                }
+            }
+        }
+    }
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
