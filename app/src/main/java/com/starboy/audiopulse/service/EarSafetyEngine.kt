@@ -14,6 +14,9 @@ import com.starboy.audiopulse.data.HeadphoneSession
 object EarSafetyEngine {
     private const val DIAGNOSTIC_SOURCE = "ear_safety_engine"
     private const val DIAGNOSTIC_EVENT = "EAR_SAFETY_TIMER"
+    private const val HEARTBEAT_INTERVAL_MS = 10_000L
+
+    private var lastHeartbeatAt: Long? = null
 
     suspend fun tick(
         context: Context,
@@ -46,7 +49,46 @@ object EarSafetyEngine {
                 sessionDao = sessionDao
             )
         }
+
+        if (shouldLogHeartbeat(hasActiveHeadphoneSession, now)) {
+            val gapSinceLastSampleSeconds = if (currentState.lastActiveAt > 0L) {
+                (now - currentState.lastActiveAt).coerceAtLeast(0L) / 1_000L
+            } else {
+                0L
+            }
+            logTimerEntry(
+                context = appContext,
+                sessions = activeSessions,
+                fallbackSession = null,
+                accumulatedListeningMs = updatedState.accumulatedListeningMs,
+                gapSeconds = gapSinceLastSampleSeconds,
+                breakGapMinutes = breakGapMinutes,
+                decision = "HEARTBEAT",
+                now = now
+            )
+        }
         return updatedState
+    }
+
+    private fun shouldLogHeartbeat(hasActiveHeadphoneSession: Boolean, now: Long): Boolean {
+        synchronized(this) {
+            if (!hasActiveHeadphoneSession) {
+                lastHeartbeatAt = null
+                return false
+            }
+
+            val previousHeartbeatAt = lastHeartbeatAt
+            if (previousHeartbeatAt == null || now < previousHeartbeatAt) {
+                lastHeartbeatAt = now
+                return false
+            }
+
+            if (now - previousHeartbeatAt >= HEARTBEAT_INTERVAL_MS) {
+                lastHeartbeatAt = now
+                return true
+            }
+            return false
+        }
     }
 
     suspend fun logRecovered(context: Context, recoverySource: String) {
