@@ -100,8 +100,8 @@ object EarSafetyEngine {
         val requiredBreakGap = breakGapMs.coerceAtLeast(1L)
         val resetDecision = (updatedState == EarSafetyTimerState() &&
             currentState != EarSafetyTimerState()) ||
-            (activeSessions.isNotEmpty() && gapMs >= requiredBreakGap &&
-                (currentState.wasActive || currentState.inactiveSince > 0L))
+            (activeSessions.isNotEmpty() && !currentState.wasActive &&
+                currentState.inactiveSince > 0L && gapMs >= requiredBreakGap)
 
         val fallbackSession = if (activeSessions.isEmpty()) {
             sessionDao.getAllSessionsOnce().firstOrNull()
@@ -262,15 +262,11 @@ object EarSafetyTimerPolicy {
 
         var accumulated = state.accumulatedListeningMs.coerceAtLeast(0L)
         if (state.wasActive) {
-            when {
-                gapSinceLastActive <= MAX_ACTIVE_SAMPLE_GAP_MS -> {
-                    accumulated += gapSinceLastActive
-                }
-                gapSinceLastActive >= requiredBreakGap -> {
-                    accumulated = 0L
-                }
-                // A missed sampling window is treated as a pause, not listening.
+            if (gapSinceLastActive <= MAX_ACTIVE_SAMPLE_GAP_MS) {
+                accumulated += gapSinceLastActive
             }
+            // Longer missed samples are not counted, but an active session
+            // does not constitute a disconnect or complete break.
         } else {
             val inactiveStart = state.inactiveSince.takeIf { it > 0L } ?: lastActiveAt
             val inactiveDuration = if (inactiveStart > 0L) {

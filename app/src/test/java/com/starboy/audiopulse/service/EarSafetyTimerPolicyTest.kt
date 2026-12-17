@@ -147,7 +147,7 @@ class EarSafetyTimerPolicyTest {
     }
 
     @Test
-    fun missedSamplingWindowAtBreakGap_resetsBeforeResuming() {
+    fun missedSamplingWindowAtBreakGap_preservesAccumulatedTimeWhileSessionActive() {
         val active = EarSafetyTimerState(
             accumulatedListeningMs = 30_000L,
             lastActiveAt = 100_000L,
@@ -161,7 +161,8 @@ class EarSafetyTimerPolicyTest {
             breakGapMs = breakGapMs
         )
 
-        assertEquals(0L, resumed.accumulatedListeningMs)
+        assertEquals(30_000L, resumed.accumulatedListeningMs)
         assertEquals(160_000L, resumed.lastActiveAt)
+        assertTrue(resumed.wasActive)
     }
 }
