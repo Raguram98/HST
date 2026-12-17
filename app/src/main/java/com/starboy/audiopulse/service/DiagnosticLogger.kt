@@ -28,6 +28,33 @@ object DiagnosticLogger {
     private const val MAX_ENTRIES = 500
     private val lock = Any()
 
+    fun getLogs(context: Context): String {
+        synchronized(lock) {
+            return context.applicationContext
+                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .getString(ENTRIES_KEY, "").orEmpty()
+        }
+    }
+
+    fun getLatestEntryTimestamp(context: Context): String? {
+        synchronized(lock) {
+            val latestEntry = context.applicationContext
+                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .getString(ENTRIES_KEY, "")
+                .orEmpty()
+                .lineSequence()
+                .lastOrNull { it.isNotBlank() }
+                ?: return null
+
+            return try {
+                JSONObject(latestEntry).optString("timestamp").takeIf { it.isNotBlank() }
+            } catch (e: Exception) {
+                Log.w(TAG, "Unable to read latest diagnostic timestamp", e)
+                null
+            }
+        }
+    }
+
     fun getEntryCount(context: Context): Int {
         val entries = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getString(ENTRIES_KEY, "").orEmpty()
