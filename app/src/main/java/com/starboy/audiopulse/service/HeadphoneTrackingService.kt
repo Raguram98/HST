@@ -42,6 +42,7 @@ class HeadphoneTrackingService : Service() {
     private var audioDeviceCallback: AudioDeviceCallback? = null
     private var listenersRegistered = false
     private var earSafetyTickLoopStarted = false
+    private var earSafetyRecoveryLogScheduled = false
     private lateinit var audioManager: AudioManager
     private val heartbeatHandler = Handler(Looper.getMainLooper())
     private val earSafetyHandler = Handler(Looper.getMainLooper())
@@ -77,6 +78,10 @@ class HeadphoneTrackingService : Service() {
         } else {
             "tracking_service_start"
         }
+        val shouldLogRecovery = !earSafetyRecoveryLogScheduled
+        if (shouldLogRecovery) {
+            earSafetyRecoveryLogScheduled = true
+        }
         serviceScope.launch {
             // Reconcile persisted sessions before registering callbacks. This
             // prevents an initial device-added callback from refreshing a stale
@@ -85,6 +90,9 @@ class HeadphoneTrackingService : Service() {
                 applicationContext,
                 recoverySource
             )
+            if (shouldLogRecovery) {
+                EarSafetyEngine.logRecovered(applicationContext, recoverySource)
+            }
             kotlinx.coroutines.withContext(Dispatchers.Main) {
                 if (!listenersRegistered) {
                     registerWiredReceiver()
