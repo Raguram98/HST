@@ -29,7 +29,7 @@ class EarSafetyTimerPolicyTest {
     }
 
     @Test
-    fun shortInactiveGap_pausesTimerAndResumesWithoutCountingGap() {
+    fun shortInactiveGapReconnect_keepsResumeMarkerAndAccumulatedTime() {
         val active = EarSafetyTimerState(
             accumulatedListeningMs = 30_000L,
             lastActiveAt = 100_000L,
@@ -49,12 +49,81 @@ class EarSafetyTimerPolicyTest {
         )
 
         assertEquals(30_000L, disconnected.accumulatedListeningMs)
+        // A non-zero inactive marker is what the decision logger labels RESUMED.
+        assertTrue(disconnected.inactiveSince > 0L)
         assertEquals(110_000L, disconnected.inactiveSince)
         assertFalse(disconnected.wasActive)
         assertEquals(30_000L, reconnected.accumulatedListeningMs)
         assertEquals(130_000L, reconnected.lastActiveAt)
         assertEquals(0L, reconnected.inactiveSince)
         assertTrue(reconnected.wasActive)
+    }
+
+    @Test
+    fun resetThenIdleThenReconnect_keepsStartMarkerClearAndAccumulationZero() {
+        val reset = EarSafetyTimerState()
+
+        val afterIdleTick = EarSafetyTimerPolicy.update(
+            state = reset,
+            hasActiveHeadphoneSession = false,
+            now = 180_000L,
+            breakGapMs = breakGapMs
+        )
+        val reconnected = EarSafetyTimerPolicy.update(
+            state = afterIdleTick,
+            hasActiveHeadphoneSession = true,
+            now = 181_000L,
+            breakGapMs = breakGapMs
+        )
+
+        // The decision logger uses an empty inactiveSince marker to label this STARTED.
+        assertEquals(0L, afterIdleTick.inactiveSince)
+        assertEquals(0L, reconnected.accumulatedListeningMs)
+        assertEquals(181_000L, reconnected.lastActiveAt)
+        assertEquals(0L, reconnected.inactiveSince)
+        assertTrue(reconnected.wasActive)
+    }
+
+    @Test
+    fun resetThenNewDisconnect_measuresBreakFromNewDisconnect() {
+        val reset = EarSafetyTimerState()
+        val idleAfterReset = EarSafetyTimerPolicy.update(
+            state = reset,
+            hasActiveHeadphoneSession = false,
+            now = 180_000L,
+            breakGapMs = breakGapMs
+        )
+        val connected = EarSafetyTimerPolicy.update(
+            state = idleAfterReset,
+            hasActiveHeadphoneSession = true,
+            now = 200_000L,
+            breakGapMs = breakGapMs
+        )
+        val newlyDisconnected = EarSafetyTimerPolicy.update(
+            state = connected,
+            hasActiveHeadphoneSession = false,
+            now = 210_000L,
+            breakGapMs = breakGapMs
+        )
+        val beforeNewBreakCompletes = EarSafetyTimerPolicy.update(
+            state = newlyDisconnected,
+            hasActiveHeadphoneSession = false,
+            now = 269_999L,
+            breakGapMs = breakGapMs
+        )
+        val afterNewBreakCompletes = EarSafetyTimerPolicy.update(
+            state = beforeNewBreakCompletes,
+            hasActiveHeadphoneSession = false,
+            now = 270_000L,
+            breakGapMs = breakGapMs
+        )
+
+        assertEquals(0L, idleAfterReset.inactiveSince)
+        assertEquals(200_000L, connected.lastActiveAt)
+        assertEquals(210_000L, newlyDisconnected.inactiveSince)
+        assertEquals(0L, beforeNewBreakCompletes.accumulatedListeningMs)
+        assertEquals(210_000L, beforeNewBreakCompletes.inactiveSince)
+        assertEquals(EarSafetyTimerState(), afterNewBreakCompletes)
     }
 
     @Test

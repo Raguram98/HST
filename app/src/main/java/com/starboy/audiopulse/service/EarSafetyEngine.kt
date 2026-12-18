@@ -279,6 +279,12 @@ object EarSafetyTimerPolicy {
         }
 
         if (!hasActiveHeadphoneSession) {
+            // A fully reset state represents a completed break. Keep its inactive
+            // marker clear until a new listening period actually starts.
+            if (state == EarSafetyTimerState()) {
+                return state
+            }
+
             // If the service was unavailable for at least the full break gap,
             // conservatively treat the unobserved interval as a completed break.
             if (state.wasActive && lastActiveAt > 0L &&
