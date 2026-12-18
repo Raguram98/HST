@@ -150,19 +150,69 @@ object DiagnosticLogger {
 
     private fun rewriteDownloadsFile(context: Context, retainedEntries: String) {
         val preferences = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        var uri: Uri? = preferences.getString(EXPORT_URI_KEY, null)?.let(Uri::parse)
-        if (uri == null) {
-            val values = ContentValues().apply {
-                put(MediaStore.MediaColumns.DISPLAY_NAME, "AudioPulse-diagnostics.txt")
+        val previousUri = preferences.getString(EXPORT_URI_KEY, null)?.let(Uri::parse)
+        val cacheFile = File.createTempFile("audiopulse-diagnostics-", ".tmp", context.cacheDir)
+        var stagingUri: Uri? = null
+
+        try {
+            // Finish and close the cache copy before touching the Downloads collection.
+            cacheFile.outputStream().buffered().use { output ->
+                output.write(retainedEntries.toByteArray(Charsets.UTF_8))
+                output.flush()
+            }
+
+            val stagingValues = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, ".AudioPulse-diagnostics-${System.currentTimeMillis()}.tmp")
                 put(MediaStore.MediaColumns.MIME_TYPE, "text/plain")
                 put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/AudioPulse")
             }
-            uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-            if (uri != null) preferences.edit().putString(EXPORT_URI_KEY, uri.toString()).apply()
-        }
-        val exportUri = uri ?: return
-        context.contentResolver.openOutputStream(exportUri, "rwt")?.bufferedWriter(Charsets.UTF_8)?.use {
-            it.write(retainedEntries)
+            stagingUri = context.contentResolver.insert(
+                MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                stagingValues
+            ) ?: throw IllegalStateException("Unable to create temporary Downloads export")
+
+            // Write to a new MediaStore item so a failed copy cannot damage the previous export.
+            val input = cacheFile.inputStream().buffered()
+            val output = context.contentResolver.openOutputStream(stagingUri, "w")?.buffered()
+                ?: throw IllegalStateException("Unable to open temporary Downloads export")
+            input.use { source ->
+                output.use { destination ->
+                    source.copyTo(destination)
+                    destination.flush()
+                }
+            }
+
+            val finalName = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, "AudioPulse-diagnostics.txt")
+            }
+            check(context.contentResolver.update(stagingUri, finalName, null, null) > 0) {
+                "Unable to finalize Downloads export"
+            }
+
+            check(preferences.edit().putString(EXPORT_URI_KEY, stagingUri.toString()).commit()) {
+                "Unable to save Downloads export location"
+            }
+
+            if (previousUri != null && previousUri != stagingUri) {
+                try {
+                    context.contentResolver.delete(previousUri, null, null)
+                } catch (e: Exception) {
+                    Log.w(TAG, "Unable to remove previous diagnostic export", e)
+                }
+            }
+        } catch (e: Exception) {
+            stagingUri?.let {
+                try {
+                    context.contentResolver.delete(it, null, null)
+                } catch (cleanupError: Exception) {
+                    Log.w(TAG, "Unable to remove incomplete diagnostic export", cleanupError)
+                }
+            }
+            throw e
+        } finally {
+            if (cacheFile.exists() && !cacheFile.delete()) {
+                Log.w(TAG, "Unable to remove temporary diagnostic cache file")
+            }
         }
     }
 }
