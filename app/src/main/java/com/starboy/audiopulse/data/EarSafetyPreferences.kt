@@ -27,7 +27,7 @@ class EarSafetyPreferences(context: Context) {
 
     var firstWarningMinutes: Int
         get() = preferences.getInt(KEY_FIRST_WARNING_MINUTES, 60)
-        set(value) = preferences.edit().putInt(KEY_FIRST_WARNING_MINUTES, value.coerceIn(15, 180)).apply()
+        set(value) = preferences.edit().putInt(KEY_FIRST_WARNING_MINUTES, value.coerceIn(1, 180)).apply()
 
     var breakGapMinutes: Int
         get() = preferences.getInt(KEY_BREAK_GAP_MINUTES, 5)
@@ -101,7 +101,7 @@ class EarSafetyPreferences(context: Context) {
     fun saveAll(settings: EarSafetySettings) {
         preferences.edit()
             .putBoolean(KEY_LISTENING_WARNING_ENABLED, settings.listeningWarningEnabled)
-            .putInt(KEY_FIRST_WARNING_MINUTES, settings.firstWarningMinutes.coerceIn(15, 180))
+            .putInt(KEY_FIRST_WARNING_MINUTES, settings.firstWarningMinutes.coerceIn(1, 180))
             .putInt(KEY_BREAK_GAP_MINUTES, settings.breakGapMinutes.coerceIn(1, 30))
             .putBoolean(KEY_VOLUME_WARNING_ENABLED, settings.volumeWarningEnabled)
             .putInt(KEY_VOLUME_THRESHOLD_PERCENT, settings.volumeThresholdPercent.coerceIn(50, 100))

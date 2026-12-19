@@ -1,6 +1,9 @@
 package com.starboy.audiopulse.ui
 
+import android.Manifest
 import android.app.TimePickerDialog
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.widget.ArrayAdapter
@@ -10,6 +13,8 @@ import android.widget.Spinner
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.snackbar.Snackbar
@@ -19,6 +24,10 @@ import com.starboy.audiopulse.data.EarSafetySettings
 import java.util.Locale
 
 class SettingsActivity : AppCompatActivity() {
+    private companion object {
+        const val NOTIFICATION_PERMISSION_REQUEST = 201
+    }
+
     private lateinit var preferences: EarSafetyPreferences
     private lateinit var container: LinearLayout
     private lateinit var savedSettings: EarSafetySettings
@@ -49,7 +58,7 @@ class SettingsActivity : AppCompatActivity() {
         addSwitch("Listening warning", "Enable the first listening-duration warning.", pendingSettings.listeningWarningEnabled) {
             updatePending { copy(listeningWarningEnabled = it) }
         }
-        addSlider("First warning", "Time before the first listening warning.", 15, 180, 15,
+        addSlider("First warning", "Time before the first listening warning.", 1, 180, 1,
             pendingSettings.firstWarningMinutes, " min") {
             updatePending { copy(firstWarningMinutes = it) }
         }
@@ -96,6 +105,18 @@ class SettingsActivity : AppCompatActivity() {
         addSection("Delivery")
         addSwitch("Notifications", "Allow alert delivery through notifications.", pendingSettings.notificationDeliveryEnabled) {
             updatePending { copy(notificationDeliveryEnabled = it) }
+            if (it && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(
+                    this,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                ActivityCompat.requestPermissions(
+                    this,
+                    arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                    NOTIFICATION_PERMISSION_REQUEST
+                )
+            }
         }
         addSwitch("In-app banner", "Allow alert delivery through an in-app banner.", pendingSettings.inAppBannerEnabled) {
             updatePending { copy(inAppBannerEnabled = it) }

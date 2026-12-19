@@ -8,9 +8,12 @@ import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.starboy.audiopulse.R
+import com.starboy.audiopulse.data.EarSafetyPreferences
 import com.starboy.audiopulse.service.DiagnosticLogger
+import com.starboy.audiopulse.service.EarSafetyWarningEventBus
 import com.starboy.audiopulse.service.HeadphoneTrackingService
 
 /**
@@ -21,6 +24,7 @@ import com.starboy.audiopulse.service.HeadphoneTrackingService
 class MainActivity : AppCompatActivity() {
     private lateinit var bottomNav: BottomNavigationView
     private var permissionRequestInProgress = false
+    private var warningEventUnsubscribe: (() -> Unit)? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -106,6 +110,18 @@ class MainActivity : AppCompatActivity() {
         // Start only while the activity is visible. The service then remains
         // independent of this activity's onStop()/onDestroy() callbacks.
         startTrackingServiceIfPermitted()
+        warningEventUnsubscribe = EarSafetyWarningEventBus.subscribe { event ->
+            runOnUiThread {
+                if (EarSafetyPreferences(this).inAppBannerEnabled) {
+                    val minutes = event.accumulatedListeningMs / 60_000L
+                    Snackbar.make(
+                        findViewById(android.R.id.content),
+                        "Listening for about $minutes minutes. Consider taking a break.",
+                        Snackbar.LENGTH_LONG
+                    ).setAction("Dismiss") { }.show()
+                }
+            }
+        }
     }
 
     override fun onStop() {
@@ -117,6 +133,8 @@ class MainActivity : AppCompatActivity() {
             deviceType = "APP",
             details = "callback=onStop"
         )
+        warningEventUnsubscribe?.invoke()
+        warningEventUnsubscribe = null
         super.onStop()
     }
 
@@ -160,9 +178,6 @@ class MainActivity : AppCompatActivity() {
         val requiredPermissions = mutableListOf<String>()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             requiredPermissions.add(Manifest.permission.BLUETOOTH_CONNECT)
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            requiredPermissions.add(Manifest.permission.POST_NOTIFICATIONS)
         }
         return requiredPermissions.filter {
             ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
