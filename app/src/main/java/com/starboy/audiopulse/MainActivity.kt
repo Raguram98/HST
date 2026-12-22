@@ -14,6 +14,7 @@ import com.starboy.audiopulse.R
 import com.starboy.audiopulse.data.EarSafetyPreferences
 import com.starboy.audiopulse.service.DiagnosticLogger
 import com.starboy.audiopulse.service.EarSafetyWarningEventBus
+import com.starboy.audiopulse.service.VolumeWarningEventBus
 import com.starboy.audiopulse.service.HeadphoneTrackingService
 
 /**
@@ -25,6 +26,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var bottomNav: BottomNavigationView
     private var permissionRequestInProgress = false
     private var warningEventUnsubscribe: (() -> Unit)? = null
+    private var volumeWarningEventUnsubscribe: (() -> Unit)? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -122,6 +124,18 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+        volumeWarningEventUnsubscribe = VolumeWarningEventBus.subscribe { event ->
+            runOnUiThread {
+                if (EarSafetyPreferences(this).inAppBannerEnabled) {
+                    Snackbar.make(
+                        findViewById(android.R.id.content),
+                        "Media volume is at ${event.currentVolumePercent}%. Your configured " +
+                            "warning threshold is ${event.thresholdPercent}%.",
+                        Snackbar.LENGTH_LONG
+                    ).setAction("Dismiss") { }.show()
+                }
+            }
+        }
     }
 
     override fun onStop() {
@@ -135,6 +149,8 @@ class MainActivity : AppCompatActivity() {
         )
         warningEventUnsubscribe?.invoke()
         warningEventUnsubscribe = null
+        volumeWarningEventUnsubscribe?.invoke()
+        volumeWarningEventUnsubscribe = null
         super.onStop()
     }
 

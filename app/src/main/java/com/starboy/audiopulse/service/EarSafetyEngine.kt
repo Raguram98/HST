@@ -1,6 +1,8 @@
 package com.starboy.audiopulse.service
 
 import android.content.Context
+import android.media.AudioManager
+import kotlin.math.roundToInt
 import com.starboy.audiopulse.data.AppDatabase
 import com.starboy.audiopulse.data.EarSafetyPreferences
 import com.starboy.audiopulse.data.HeadphoneSession
@@ -76,6 +78,27 @@ object EarSafetyEngine {
                         thresholdMinutes = earSafetyPreferences.firstWarningMinutes
                     )
                 )
+            }
+
+            if (earSafetyPreferences.volumeWarningEnabled) {
+                val audioManager = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                val maxVolume = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                if (maxVolume > 0) {
+                    val currentVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+                    val volumePercent = ((currentVolume.toFloat() / maxVolume) * 100f)
+                        .roundToInt()
+                        .coerceIn(0, 100)
+                    val volumeWarningEvent = VolumeWarningSessionStore.processSample(
+                        context = appContext,
+                        sessionId = warningSessionId,
+                        currentVolumePercent = volumePercent,
+                        thresholdPercent = earSafetyPreferences.volumeThresholdPercent,
+                        frequency = earSafetyPreferences.volumeWarningFrequency
+                    )
+                    if (volumeWarningEvent != null) {
+                        VolumeWarningEventBus.emit(volumeWarningEvent)
+                    }
+                }
             }
         }
 
