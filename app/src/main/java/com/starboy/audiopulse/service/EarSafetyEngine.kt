@@ -25,6 +25,7 @@ object EarSafetyEngine {
         now: Long = System.currentTimeMillis()
     ): EarSafetyTimerState {
         val appContext = context.applicationContext
+        EarSafetyAlertDeliveryCoordinator.flushIfQuietEnded(appContext, now)
         val sessionDao = AppDatabase.getDatabase(appContext).sessionDao()
         val activeSessions = sessionDao.getActiveSessions()
         val hasActiveHeadphoneSession = activeSessions.isNotEmpty()
@@ -71,13 +72,48 @@ object EarSafetyEngine {
                     thresholdMs = warningThresholdMs
                 )
             ) {
-                EarSafetyWarningEventBus.emit(
-                    ListeningWarningEvent(
+                EarSafetyAlertDeliveryCoordinator.record(
+                    context = appContext,
+                    now = now,
+                    event = EarSafetyAlertEvent(
                         sessionId = warningSessionId,
+                        hasListeningWarning = true,
                         accumulatedListeningMs = updatedState.accumulatedListeningMs,
                         thresholdMinutes = earSafetyPreferences.firstWarningMinutes
                     )
                 )
+            }
+
+            if (earSafetyPreferences.listeningWarningEnabled &&
+                earSafetyPreferences.breakRemindersEnabled &&
+                EarSafetyWarningSessionStore.wasFirstWarningDelivered(appContext, warningSessionId)
+            ) {
+                BreakReminderSessionStore.startIfNeeded(
+                    context = appContext,
+                    sessionId = warningSessionId,
+                    now = now
+                )
+            }
+
+            if (earSafetyPreferences.breakRemindersEnabled) {
+                val reminder = BreakReminderSessionStore.poll(
+                    context = appContext,
+                    sessionId = warningSessionId,
+                    now = now,
+                    intervalMinutes = earSafetyPreferences.breakReminderIntervalMinutes
+                )
+                if (reminder) {
+                    EarSafetyAlertDeliveryCoordinator.record(
+                        context = appContext,
+                        now = now,
+                        event = EarSafetyAlertEvent(
+                            sessionId = warningSessionId,
+                            hasBreakReminder = true
+                        )
+                    )
+                }
+            } else {
+                BreakReminderSessionStore.clear(appContext)
             }
 
             if (earSafetyPreferences.volumeWarningEnabled) {
@@ -96,12 +132,24 @@ object EarSafetyEngine {
                         frequency = earSafetyPreferences.volumeWarningFrequency
                     )
                     if (volumeWarningEvent != null) {
-                        VolumeWarningEventBus.emit(volumeWarningEvent)
+                        EarSafetyAlertDeliveryCoordinator.record(
+                            context = appContext,
+                            now = now,
+                            event = EarSafetyAlertEvent(
+                                sessionId = volumeWarningEvent.sessionId,
+                                hasVolumeWarning = true,
+                                currentVolumePercent = volumeWarningEvent.currentVolumePercent,
+                                volumeThresholdPercent = volumeWarningEvent.thresholdPercent
+                            )
+                        )
                     }
                 }
             }
         }
 
+        if (!hasActiveHeadphoneSession && updatedState == EarSafetyTimerState()) {
+            BreakReminderSessionStore.clear(appContext)
+        }
         if (shouldLogHeartbeat(hasActiveHeadphoneSession, now)) {
             val gapSinceLastSampleSeconds = if (currentState.lastActiveAt > 0L) {
                 (now - currentState.lastActiveAt).coerceAtLeast(0L) / 1_000L
@@ -348,6 +396,16 @@ object EarSafetyWarningSessionStore {
             preferences.edit().putLong(KEY_CURRENT_SESSION_ID, resolvedSessionId).apply()
         }
         return resolvedSessionId
+    }
+
+    @Synchronized
+    fun wasFirstWarningDelivered(context: Context, sessionId: Long): Boolean {
+        if (sessionId <= 0L) return false
+        val preferences = context.applicationContext.getSharedPreferences(
+            PREFERENCES_NAME,
+            Context.MODE_PRIVATE
+        )
+        return preferences.getLong(KEY_WARNED_SESSION_ID, 0L) == sessionId
     }
 
     @Synchronized

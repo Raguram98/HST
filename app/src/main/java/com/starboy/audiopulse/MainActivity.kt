@@ -13,8 +13,8 @@ import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.starboy.audiopulse.R
 import com.starboy.audiopulse.data.EarSafetyPreferences
 import com.starboy.audiopulse.service.DiagnosticLogger
-import com.starboy.audiopulse.service.EarSafetyWarningEventBus
-import com.starboy.audiopulse.service.VolumeWarningEventBus
+import com.starboy.audiopulse.service.EarSafetyAlertEvent
+import com.starboy.audiopulse.service.EarSafetyAlertEventBus
 import com.starboy.audiopulse.service.HeadphoneTrackingService
 
 /**
@@ -25,8 +25,7 @@ import com.starboy.audiopulse.service.HeadphoneTrackingService
 class MainActivity : AppCompatActivity() {
     private lateinit var bottomNav: BottomNavigationView
     private var permissionRequestInProgress = false
-    private var warningEventUnsubscribe: (() -> Unit)? = null
-    private var volumeWarningEventUnsubscribe: (() -> Unit)? = null
+    private var alertEventUnsubscribe: (() -> Unit)? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -112,25 +111,12 @@ class MainActivity : AppCompatActivity() {
         // Start only while the activity is visible. The service then remains
         // independent of this activity's onStop()/onDestroy() callbacks.
         startTrackingServiceIfPermitted()
-        warningEventUnsubscribe = EarSafetyWarningEventBus.subscribe { event ->
-            runOnUiThread {
-                if (EarSafetyPreferences(this).inAppBannerEnabled) {
-                    val minutes = event.accumulatedListeningMs / 60_000L
-                    Snackbar.make(
-                        findViewById(android.R.id.content),
-                        "Listening for about $minutes minutes. Consider taking a break.",
-                        Snackbar.LENGTH_LONG
-                    ).setAction("Dismiss") { }.show()
-                }
-            }
-        }
-        volumeWarningEventUnsubscribe = VolumeWarningEventBus.subscribe { event ->
+        alertEventUnsubscribe = EarSafetyAlertEventBus.subscribe { event ->
             runOnUiThread {
                 if (EarSafetyPreferences(this).inAppBannerEnabled) {
                     Snackbar.make(
                         findViewById(android.R.id.content),
-                        "Media volume is at ${event.currentVolumePercent}%. Your configured " +
-                            "warning threshold is ${event.thresholdPercent}%.",
+                        event.toBannerMessage(),
                         Snackbar.LENGTH_LONG
                     ).setAction("Dismiss") { }.show()
                 }
@@ -147,10 +133,8 @@ class MainActivity : AppCompatActivity() {
             deviceType = "APP",
             details = "callback=onStop"
         )
-        warningEventUnsubscribe?.invoke()
-        warningEventUnsubscribe = null
-        volumeWarningEventUnsubscribe?.invoke()
-        volumeWarningEventUnsubscribe = null
+        alertEventUnsubscribe?.invoke()
+        alertEventUnsubscribe = null
         super.onStop()
     }
 

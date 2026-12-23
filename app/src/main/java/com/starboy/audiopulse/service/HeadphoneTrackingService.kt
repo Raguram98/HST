@@ -47,8 +47,7 @@ class HeadphoneTrackingService : Service() {
     private val heartbeatHandler = Handler(Looper.getMainLooper())
     private val earSafetyHandler = Handler(Looper.getMainLooper())
     private val serviceScope = CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
-    private var warningEventUnsubscribe: (() -> Unit)? = null
-    private var volumeWarningEventUnsubscribe: (() -> Unit)? = null
+    private var alertEventUnsubscribe: (() -> Unit)? = null
     private val heartbeatRunnable = object : Runnable {
         override fun run() {
             serviceScope.launch {
@@ -65,11 +64,8 @@ class HeadphoneTrackingService : Service() {
         super.onCreate()
         audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
         createNotificationChannel()
-        warningEventUnsubscribe = EarSafetyWarningEventBus.subscribe { event ->
+        alertEventUnsubscribe = EarSafetyAlertEventBus.subscribe { event ->
             EarSafetyWarningNotificationPublisher.publish(this, event)
-        }
-        volumeWarningEventUnsubscribe = VolumeWarningEventBus.subscribe { event ->
-            EarSafetyWarningNotificationPublisher.publishVolume(this, event)
         }
         logLifecycle("created")
     }
@@ -117,10 +113,8 @@ class HeadphoneTrackingService : Service() {
     }
 
     override fun onDestroy() {
-        warningEventUnsubscribe?.invoke()
-        warningEventUnsubscribe = null
-        volumeWarningEventUnsubscribe?.invoke()
-        volumeWarningEventUnsubscribe = null
+        alertEventUnsubscribe?.invoke()
+        alertEventUnsubscribe = null
         heartbeatHandler.removeCallbacks(heartbeatRunnable)
         earSafetyHandler.removeCallbacksAndMessages(null)
         earSafetyTickLoopStarted = false

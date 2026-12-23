@@ -17,9 +17,8 @@ import com.starboy.audiopulse.ui.MainActivity
 object EarSafetyWarningNotificationPublisher {
     private const val CHANNEL_ID = "ear_safety_alerts"
     private const val NOTIFICATION_ID = 4102
-    private const val VOLUME_NOTIFICATION_ID = 4103
 
-    fun publish(context: Context, event: ListeningWarningEvent) {
+    fun publish(context: Context, event: EarSafetyAlertEvent) {
         val appContext = context.applicationContext
         if (!EarSafetyPreferences(appContext).notificationDeliveryEnabled) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -39,11 +38,10 @@ object EarSafetyWarningNotificationPublisher {
             openAppIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val minutes = event.accumulatedListeningMs / 60_000L
         val notification = NotificationCompat.Builder(appContext, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_headset)
-            .setContentTitle("Listening warning")
-            .setContentText("You've been listening for about $minutes minutes. Consider taking a break.")
+            .setContentTitle(event.toNotificationTitle())
+            .setContentText(event.toBannerMessage())
             .setContentIntent(contentIntent)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setAutoCancel(true)
@@ -53,42 +51,6 @@ object EarSafetyWarningNotificationPublisher {
         NotificationManagerCompat.from(appContext).notify(NOTIFICATION_ID, notification)
     }
 
-    fun publishVolume(context: Context, event: VolumeWarningEvent) {
-        val appContext = context.applicationContext
-        if (!EarSafetyPreferences(appContext).notificationDeliveryEnabled) return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(
-                appContext,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) != PackageManager.PERMISSION_GRANTED
-        ) return
-
-        createChannel(appContext)
-        val openAppIntent = Intent(appContext, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-        }
-        val contentIntent = PendingIntent.getActivity(
-            appContext,
-            VOLUME_NOTIFICATION_ID,
-            openAppIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        val notification = NotificationCompat.Builder(appContext, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_sys_headset)
-            .setContentTitle("High volume warning")
-            .setContentText(
-                "Media volume is at ${event.currentVolumePercent}%, above your configured " +
-                    "${event.thresholdPercent}% threshold."
-            )
-            .setContentIntent(contentIntent)
-            .setCategory(NotificationCompat.CATEGORY_REMINDER)
-            .setAutoCancel(true)
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .build()
-
-        NotificationManagerCompat.from(appContext).notify(VOLUME_NOTIFICATION_ID, notification)
-    }
-
     private fun createChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
@@ -96,7 +58,7 @@ object EarSafetyWarningNotificationPublisher {
                 "Listening warnings",
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = "First listening-duration warning from AudioPulse."
+                description = "Listening safety alerts and break reminders from AudioPulse."
             }
             context.getSystemService(NotificationManager::class.java)
                 .createNotificationChannel(channel)
